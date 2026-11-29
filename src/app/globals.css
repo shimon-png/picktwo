@@ -415,3 +415,56 @@ html[data-theme="arcade"] .roll-card .display { color: #c6ff3d; text-shadow: 0 0
     max-width: 76rem;
   }
 }
+
+/*
+ * Pickbot chat (Alex, Nov 29 2026: "lighten up the main bot chat screen, exciting colors"): /ask and its threads are a
+ * bright chat window in every theme. `.pb-light` puts the light tokens back for its subtree; the page behind it gets a
+ * lavender → sky → blush wash (`body:has(.pb-light)`); `.pb-chip-1…4` are the candy "Try one" chips.
+ */
+.pb-light {
+  color-scheme: light;
+  color: #1d1a2e;
+  --color-white: #fff;
+  --color-page: #f7f4ff;
+  --color-surface: #f0ecfb;
+  --color-ink: #1d1a2e;
+  --color-accent: #2e5bff;
+  --color-a: #2e7bff;
+  --color-a-soft: #e3efff;
+  --color-b: #ff3cac;
+  --color-b-soft: #ffe3f3;
+  --color-pink: #ff3cac;
+  --color-pink-soft: #ffe3f3;
+  --color-green: #12a35d;
+  --color-green-soft: #dcf8e9;
+  --color-violet: #7c4dff;
+  --color-violet-soft: #ece6ff;
+  --color-teal-soft: #d8f7ff;
+  --color-amber-soft: #fff4cc;
+  --color-pp-soft: #fff4cc;
+  --color-zinc-50: #faf9fe;
+  --color-zinc-100: #f3f1fa;
+  --color-zinc-200: #e6e2f3;
+  --color-zinc-300: #d2cce6;
+  --color-zinc-400: #9c96b8;
+  --color-zinc-500: #77718f;
+  --color-zinc-600: #5d5874;
+  --color-zinc-700: #46425a;
+  --color-zinc-800: #2f2c3f;
+  --shadow-ring: 0 0 0 1px #e6e2f3;
+  --shadow-soft: 0 1px 2px rgb(60 30 140 / 0.08), 0 6px 18px rgb(60 30 140 / 0.08);
+  --shadow-card: 0 1px 2px rgb(60 30 140 / 0.08), 0 14px 32px rgb(60 30 140 / 0.12);
+}
+html[data-theme] body:has(.pb-light), body:has(.pb-light) { background: linear-gradient(180deg, #f1ebff 0%, #e8f6ff 55%, #fff0f8 100%) fixed; }
+html[data-theme] .pb-light :is(.bg-white, .card, .card-ring, .input, .chip, .btn-outline, .deck-card, .deck-peek) { background-color: #fff; }
+html[data-theme] .pb-light :is(.bg-white\/90, .bg-white\/80, .bg-white\/60) { background-color: rgb(255 255 255 / 0.9); }
+html[data-theme] .pb-light :is(.border-ink\/12, .input) { border-color: #e6e2f3; }
+html[data-theme] .pb-light .pickbot-word { color: #7c4dff; }
+html[data-theme] .pb-light .btn-primary { background: #c6ff3d; color: #120e26; font-weight: 600; box-shadow: 0 3px 0 #8fc21c; }
+html[data-theme] .pb-light .btn-primary:disabled { box-shadow: none; }
+.pb-chip { display: inline-flex; align-items: center; gap: 0.35rem; border-radius: 9999px; border: 1.5px solid; padding: 0.45rem 0.85rem; font-size: 14px; font-weight: 600; color: #1d1a2e; transition: transform 0.1s; }
+.pb-chip:active { transform: scale(0.97); }
+.pb-chip-1 { background: #d6f9ff; border-color: #8fe6ff; }
+.pb-chip-2 { background: #ffe0f2; border-color: #ffa6d6; }
+.pb-chip-3 { background: #fff5c2; border-color: #ffe066; }
+.pb-chip-4 { background: #dcfbe9; border-color: #8eedb8; }

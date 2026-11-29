@@ -645,8 +645,9 @@ test("Pickbot: every profile card first → answer → ask the crowd → better 
   }
   test.skip(!p, "every account landed in the holdout");
   const page = p!;
-  await expect(page.getByRole("link", { name: "Ask", exact: true })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Ask Pickbot" })).toBeVisible();
+  // Pickbot is a full-screen chat (no tab bar); the Ask tab lives in the Vote page's tab bar.
+  await expect(page.getByTestId("pickbot-chat-header")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Ask Pickbot" })).toBeAttached();
   await snap(page, "pickbot-01-ask");
   await page.getByLabel("Ask Pickbot").fill("Which dress for a winter wedding, the green or the burgundy?");
   await page.getByRole("button", { name: "Send" }).click();

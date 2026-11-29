@@ -8,8 +8,8 @@ import { Logo } from "./Logo";
 
 /** Full-screen flows hide the app chrome (header + tab bar). */
 export function isFullScreen(path: string) {
-  // A Pickbot thread is its own chat window (back arrow + message bar), like /post.
-  return path.startsWith("/post") || /^\/b\/[^/]+\/report/.test(path) || /^\/ask\/(?!questions$)[^/]+$/.test(path);
+  // Pickbot is its own bright chat window (back arrow + message bar), like /post.
+  return path.startsWith("/post") || /^\/b\/[^/]+\/report/.test(path) || path === "/ask" || path.startsWith("/ask/");
 }
 
 /** The logged-out homepage is a landing page: no desktop sidebar. */
