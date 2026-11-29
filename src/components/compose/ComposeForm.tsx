@@ -138,16 +138,10 @@ export function ComposeForm({
           <X className="size-5" />
         </Link>
       </div>
-      <h1 className="display text-[26px] leading-tight">What are you deciding between?</h1>
+      <h1 className="display text-[26px] leading-tight">What happened?</h1>
 
-      <div className="mt-4 flex min-h-0 flex-1 flex-col gap-3">
-        {/* Keyed on `loaded` so each editor re-derives its mode (photo / link / name) from the restored draft. */}
-        <OptionEditor key={`a${loaded}`} side="A" value={a} onChange={setA} />
-        <OptionEditor key={`b${loaded}`} side="B" value={b} onChange={setB} />
-      </div>
-      <p className="mt-1.5 text-xs text-zinc-500">No photos where a child’s face is visible.</p>
-
-      {/* The story sits right under the options (Alex, Nov 26): battles with no context ("Eric or Anne?") get skipped. */}
+      {/* Story first, then the two choices (Alex, Nov 29): "what happened" is the natural way in, and battles
+          with no context ("Eric or Anne?") get skipped. */}
       <div className="mt-3 shrink-0">
         <label className="flex items-baseline justify-between text-[15px] text-ink" htmlFor="context">
           <span>
@@ -165,6 +159,14 @@ export function ComposeForm({
           placeholder="What’s going on? Who it’s for, the budget, what you’re torn about…"
         />
       </div>
+
+      <p className="mt-4 shrink-0 text-[15px] text-ink">What are you deciding between?</p>
+      <div className="mt-1.5 flex min-h-0 flex-1 flex-col gap-3">
+        {/* Keyed on `loaded` so each editor re-derives its mode (photo / link / name) from the restored draft. */}
+        <OptionEditor key={`a${loaded}`} side="A" value={a} onChange={setA} />
+        <OptionEditor key={`b${loaded}`} side="B" value={b} onChange={setB} />
+      </div>
+      <p className="mt-1.5 text-xs text-zinc-500">No photos where a child’s face is visible.</p>
 
       <button className="btn-cta mt-3 w-full shrink-0 py-3" disabled={!ready} onClick={openReview}>
         Continue <ArrowRight className="size-4" aria-hidden />
