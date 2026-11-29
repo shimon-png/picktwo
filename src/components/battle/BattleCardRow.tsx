@@ -8,11 +8,11 @@ import { Scores } from "./Scores";
 
 function Thumb({ img, label, side }: { img: string | null; label: string; side: "A" | "B" }) {
   return (
-    <div className={cn("relative size-14 shrink-0 overflow-hidden rounded-xl", side === "A" ? "bg-a-soft" : "bg-b-soft")}>
+    <div className={cn("relative size-14 shrink-0 overflow-hidden rounded-xl", side === "A" ? "opt-light-a" : "opt-light-b")}>
       {img ? (
         <img src={img} alt="" className="size-full object-cover" loading="lazy" />
       ) : (
-        <span className={cn("flex size-full items-center justify-center p-1 text-center text-[10px] font-medium leading-tight", side === "A" ? "text-a" : "text-b")}>
+        <span className={cn("flex size-full items-center justify-center p-1 text-center text-[10px] font-medium leading-tight")}>
           {label.slice(0, 24)}
         </span>
       )}

@@ -245,6 +245,33 @@ body {
   background: #b9a4ff; color: #15112b;
 }
 
+/* Composer "Ready to post" sheet (smart defaults, Alex's pick Nov 29): battle preview, summary chips, and the
+ * "Change settings" steps (one open at a time). Panel colours follow the theme; option tiles match .optcard. */
+.ready-preview { display: block; border-radius: 18px; padding: 16px; background: var(--color-white); box-shadow: var(--shadow-ring); }
+.ready-title { display: block; font-family: var(--font-display); font-weight: 700; font-size: 19px; line-height: 1.25; color: var(--color-ink); }
+html[data-theme="arcade"] .ready-title { color: #c6ff3d; }
+.ready-opt { position: relative; display: flex; align-items: center; justify-content: center; overflow: hidden; height: 88px; border-radius: 14px; padding: 8px; text-align: center; font: 700 16px "Bricolage Grotesque", Inter, sans-serif; color: #1d1a2e; }
+.ready-opt-a { background: #c4d4ff; }
+.ready-opt-b { background: #ffd0c2; }
+.ready-opt-photo { align-self: flex-end; color: #fff; text-shadow: 0 1px 4px rgb(0 0 0 / 0.6); font-size: 14px; }
+/* Light option boxes (Alex, Nov 29 2026: "the inside A and B are so dark"): the same light blue / light peach as
+ * .optcard on every theme, with dark text. Used by the composer option editors, option faces and thumbnails. */
+.opt-light-a { background: #c4d4ff; color: #1d1a2e; }
+.opt-light-b { background: #ffd0c2; color: #1d1a2e; }
+.opt-light-btn { background: rgb(255 255 255 / 0.72); color: #1d1a2e; box-shadow: 0 1px 2px rgb(29 26 46 / 0.12); }
+.opt-light-btn:hover { background: #fff; }
+.opt-light-btn svg { color: rgb(29 26 46 / 0.6); }
+.opt-light-empty { background: #dde6ff; border: 1.5px dashed rgb(29 26 46 / 0.22); color: #1d1a2e; }
+.opt-light-empty-b { background: #ffe3da; }
+.opt-light-input { background: #fff !important; color: #1d1a2e !important; }
+.opt-light-input::placeholder { color: rgb(29 26 46 / 0.45) !important; }
+.ready-chip { display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; padding: 8px 13px; font-size: 14px; font-weight: 600; color: var(--color-ink); background: var(--color-surface); box-shadow: var(--shadow-ring); }
+.step { border-radius: 16px; padding: 13px 14px; background: var(--color-white); box-shadow: var(--shadow-ring); }
+.step-open { box-shadow: 0 0 0 2px var(--color-accent); }
+.step-num { display: grid; place-items: center; width: 24px; height: 24px; flex-shrink: 0; border-radius: 999px; font-size: 12px; font-weight: 700; color: var(--color-zinc-500); background: var(--color-surface); }
+.step-num-on { background: var(--color-accent); color: #06202b; }
+.step-next { margin-top: 12px; border-radius: 999px; padding: 8px 18px; font-size: 14px; font-weight: 700; color: #06202b; background: var(--color-accent); }
+
 /* ------------------------------------------------------------------
  * Themes (Nov 2026). Arcade Night is the default (DEFAULT_THEME in
  * lib/theme-preview.ts, rendered on <html>). ?theme=prompt / fizz / arcade

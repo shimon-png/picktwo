@@ -44,10 +44,12 @@ export default async function ProfilePage({ params }: { params: Promise<{ handle
   ]);
   if (!u || u.bannedAt) notFound();
   const isMe = me?.id === u.id;
+  // Anonymous battles (lib/anon.ts) never show on the poster's public profile or in its counts.
+  const notAnon = isMe ? sql`true` : sql`COALESCE((${battles.tags}->>'anon')::boolean, false) = false`;
   const visibleTo = isMe ? sql`true` : friends.has(u.id) ? inArray(battles.visibility, ["PUBLIC", "FRIENDS"]) : eq(battles.visibility, "PUBLIC");
 
   const [list, [stats], [{ votesCast }], [{ followers }], [{ following }], reps, [iFollow], match, followerList, followingList] = await Promise.all([
-    battleCards(and(eq(battles.authorId, u.id), visibleStatuses, visibleTo), 100),
+    battleCards(and(eq(battles.authorId, u.id), visibleStatuses, visibleTo, notAnon), 100),
     db
       .select({
         total: sql<number>`count(*)::int`,
@@ -56,7 +58,7 @@ export default async function ProfilePage({ params }: { params: Promise<{ handle
       })
       .from(battles)
       .leftJoin(outcomes, eq(outcomes.battleId, battles.id))
-      .where(and(eq(battles.authorId, u.id), visibleStatuses)),
+      .where(and(eq(battles.authorId, u.id), visibleStatuses, notAnon)),
     db.select({ votesCast: sql<number>`count(*)::int` }).from(votes).where(eq(votes.userId, u.id)),
     db.select({ followers: sql<number>`count(*)::int` }).from(follows).where(eq(follows.followingId, u.id)),
     db.select({ following: sql<number>`count(*)::int` }).from(follows).where(eq(follows.followerId, u.id)),

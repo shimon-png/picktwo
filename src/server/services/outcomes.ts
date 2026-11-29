@@ -1,4 +1,5 @@
 import { and, eq, isNotNull } from "drizzle-orm";
+import { ANON_NAME, isAnon } from "@/lib/anon";
 import { db } from "../db";
 import { battles, outcomes, votes, users, type User } from "../db/schema";
 import { AppError } from "../errors";
@@ -77,7 +78,7 @@ export async function reportOutcome(
         thumb,
         yourSide: v.side,
         points: called,
-        poster: opts.pickbotAsker ? PICKBOT_NAME : user.name || user.handle,
+        poster: opts.pickbotAsker ? PICKBOT_NAME : isAnon(b.tags) ? ANON_NAME : user.name || user.handle,
       });
     }
     await applyOutcomeToReputation(tx, b, input.chosen, thumb);

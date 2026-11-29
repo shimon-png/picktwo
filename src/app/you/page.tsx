@@ -332,11 +332,11 @@ export default async function YouPage() {
 
 function Thumb({ img, label, side }: { img: string | null; label: string; side: "A" | "B" }) {
   return (
-    <span className={cn("relative block size-9 shrink-0 overflow-hidden rounded-md", side === "A" ? "bg-a-soft" : "bg-b-soft")}>
+    <span className={cn("relative block size-9 shrink-0 overflow-hidden rounded-md", side === "A" ? "opt-light-a" : "opt-light-b")}>
       {img ? (
         <img src={img} alt="" className="size-full object-cover" loading="lazy" />
       ) : (
-        <span className={cn("flex size-full items-center justify-center text-[11px]", side === "A" ? "text-a" : "text-b")}>{label.slice(0, 2)}</span>
+        <span className={cn("flex size-full items-center justify-center text-[11px]")}>{label.slice(0, 2)}</span>
       )}
     </span>
   );
@@ -379,6 +379,11 @@ function BattleRow({
           {pickbotThread && (
             <span className="mt-0.5 inline-flex items-center gap-1 rounded-full bg-violet-soft px-2 py-0.5 text-[11px] text-violet" title="Others see it as “Asked via Pickbot”">
               <PickbotMark className="size-3" /> Asked via Pickbot · anonymous to others
+            </span>
+          )}
+          {!pickbotThread && b.anon && (
+            <span className="mt-0.5 inline-flex items-center gap-1 rounded-full bg-violet-soft px-2 py-0.5 text-[11px] text-violet" title="Others see it as “Anonymous”">
+              Posted anonymously · only you know it&rsquo;s yours
             </span>
           )}
           <span className={cn("flex items-center gap-1 truncate text-xs", awaiting ? "font-medium text-pink" : "text-zinc-500")}>

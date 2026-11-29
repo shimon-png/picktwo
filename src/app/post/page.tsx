@@ -20,8 +20,6 @@ export default async function PostPage() {
   if (!canPostBattle(unreported.length, economy.maxUnreportedBattles) && !isAdmin(user)) return <CloseLoopsFirst list={unreported} />;
   return (
     <ComposeForm
-      pp={user.ppBalance}
-      tiers={{ highAt: economy.tierHighAt, topAt: economy.tierTopAt }}
       openLoops={openLoops}
       isAdmin={isAdmin(user)}
     />
