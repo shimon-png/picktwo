@@ -20,7 +20,7 @@ export function PickbotAvatar({ className, online = false }: { className?: strin
 export function ChatHeader({ back, status = "Online", right, sticky = false }: { back?: string; status?: React.ReactNode; right?: React.ReactNode; sticky?: boolean }) {
   return (
     <div
-      className={cn("-mx-4 flex items-center gap-2.5 border-b border-ink/10 bg-page/95 px-4 py-2.5 backdrop-blur", sticky && "sticky top-0 z-30")}
+      className={cn("-mx-4 flex items-center gap-2.5 border-b border-zinc-200 bg-white px-4 py-2.5", sticky && "sticky top-0 z-30")}
       data-testid="pickbot-chat-header"
     >
       {back && (
@@ -44,6 +44,15 @@ export function BotBubble({ children, className, avatar = true }: { children: Re
     <div className={cn("flex items-start gap-2", className)}>
       {avatar ? <PickbotAvatar className="mt-0.5" /> : <span className="w-7 shrink-0" />}
       <div className="max-w-[85%] rounded-[18px] rounded-tl-[4px] bg-white px-3.5 py-2.5 text-[15px] leading-snug text-ink shadow-soft">{children}</div>
+    </div>
+  );
+}
+
+/** The bright chat window every Pickbot page sits in (Alex, Nov 29): light tokens + the lavender → sky wash behind it. */
+export function PickbotScreen({ children, className }: { children: React.ReactNode; className?: string }) {
+  return (
+    <div className={cn("pb-light", className)}>
+      {children}
     </div>
   );
 }

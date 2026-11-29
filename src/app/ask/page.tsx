@@ -8,7 +8,7 @@ import { answersLeftFor, isPlus, listThreads, pickbotAccess } from "@/server/ser
 import { profileProgressFor } from "@/server/services/profile-progress";
 import { ProfileBar } from "@/components/taste/ProfileBar";
 import { AskComposer } from "@/components/pickbot/AskComposer";
-import { BotBubble, ChatHeader } from "@/components/pickbot/Chat";
+import { BotBubble, ChatHeader, PickbotScreen } from "@/components/pickbot/Chat";
 import { presetById } from "@/lib/asking";
 
 export const metadata = { title: "Ask Pickbot" };
@@ -28,7 +28,8 @@ export default async function AskPage({ searchParams }: { searchParams: Promise<
   if (!access.ok) {
     const signin = access.reason === "signin";
     return (
-      <div className="space-y-4 pt-2">
+      <PickbotScreen className="-mt-2 space-y-4">
+        <ChatHeader back="/vote" status="Your AI decision helper" />
         <Intro />
         <div className="card space-y-3 px-5 py-5">
           {signin ? (
@@ -45,7 +46,7 @@ export default async function AskPage({ searchParams }: { searchParams: Promise<
             </p>
           )}
         </div>
-      </div>
+      </PickbotScreen>
     );
   }
   const [progress, left, threads, e] = await Promise.all([profileProgressFor({ user, deviceId: null }), answersLeftFor(user!), listThreads(user), getEconomy()]);
@@ -53,9 +54,11 @@ export default async function AskPage({ searchParams }: { searchParams: Promise<
   const status = left != null && !isPlus(user) ? `Online · ${left} of ${e.pickbotFreePerDay} free answers left today` : "Online";
   return (
     // A chat window (Alex, Nov 29): title bar, Pickbot's greeting in bubbles, examples + message bar docked at the bottom.
-    <div className="-mb-12 flex min-h-[calc(100dvh-8.5rem)] flex-col gap-4 md:mb-0 md:min-h-[calc(100dvh-7rem)]">
+    <PickbotScreen className="-mb-28 -mt-2 flex min-h-dvh flex-col gap-4 md:-mb-12">
       <h1 className="sr-only">Ask Pickbot</h1>
       <ChatHeader
+        back="/vote"
+        sticky
         status={status}
         right={
           <Link href="/ask/questions" className="flex shrink-0 items-center gap-1.5 rounded-full bg-violet-soft px-3 py-1.5 text-[13px] font-semibold text-violet">
@@ -77,13 +80,13 @@ export default async function AskPage({ searchParams }: { searchParams: Promise<
       </div>
       <div className="flex-1" />
       {preset ? (
-        <AskComposer initialText={preset.q} preset={preset.id} dock="tabs" />
+        <AskComposer initialText={preset.q} preset={preset.id} dock="full" />
       ) : typed ? (
-        <AskComposer initialText={typed} dock="tabs" />
+        <AskComposer initialText={typed} dock="full" />
       ) : (
-        <AskComposer examples focus={sp.mine === "1"} dock="tabs" placeholder="Message Pickbot…" />
+        <AskComposer examples focus={sp.mine === "1"} dock="full" placeholder="Message Pickbot…" />
       )}
-    </div>
+    </PickbotScreen>
   );
 }
 

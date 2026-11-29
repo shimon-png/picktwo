@@ -90,8 +90,8 @@ export function AskComposer({
         <div className="space-y-2">
           <p className="px-1 text-[12px] font-semibold text-ink/50">Try one</p>
           <div className="flex flex-wrap gap-2">
-            {EXAMPLES.map((ex) => (
-              <button key={ex.q} type="button" className="chip" onClick={() => setText(ex.q)}>
+            {EXAMPLES.map((ex, i) => (
+              <button key={ex.q} type="button" className={`pb-chip pb-chip-${i + 1}`} onClick={() => setText(ex.q)}>
                 <span aria-hidden>{ex.emoji}</span> {ex.q}
               </button>
             ))}
@@ -101,12 +101,12 @@ export function AskComposer({
       <div
         className={cn(
           "space-y-2",
-          dock && "sticky z-20 -mx-4 border-t border-ink/10 bg-page/95 px-3 pb-2.5 pt-2.5 backdrop-blur md:bottom-0",
+          dock && "sticky z-20 -mx-4 border-t border-zinc-200 bg-white px-3 pb-2.5 pt-2.5 md:bottom-0",
           dock === "tabs" && "bottom-[calc(4rem+env(safe-area-inset-bottom))] focus-within:bottom-0",
           dock === "full" && "bottom-0 pb-[max(0.625rem,env(safe-area-inset-bottom))]",
         )}
       >
-      <div className="card-ring rounded-[24px] bg-white p-1.5 shadow-soft">
+      <div className={cn("rounded-[24px] p-1.5", dock ? "bg-surface" : "card-ring bg-white shadow-soft")}>
         {(photos.length > 0 || uploading > 0) && (
           <div className="flex gap-2 p-1">
             {photos.map((p, i) => (

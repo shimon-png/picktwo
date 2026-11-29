@@ -2,7 +2,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/server/viewer";
 import { listThreads, pickbotAccess } from "@/server/services/pickbot";
-import { ChatHeader } from "@/components/pickbot/Chat";
+import { ChatHeader, PickbotScreen } from "@/components/pickbot/Chat";
 import { PickbotHistory } from "@/components/pickbot/History";
 
 export const metadata = { title: "Your questions · Pickbot" };
@@ -16,8 +16,8 @@ export default async function QuestionsPage() {
   if (!access.ok) redirect("/ask");
   const threads = await listThreads(user);
   return (
-    <div className="space-y-4">
-      <ChatHeader back="/ask" />
+    <PickbotScreen className="-mt-2 space-y-4">
+      <ChatHeader back="/ask" sticky />
       <h1 className="text-[28px] leading-none">Your questions</h1>
       {threads.length ? (
         <PickbotHistory rows={threads} title="" />
@@ -29,6 +29,6 @@ export default async function QuestionsPage() {
       <Link href="/ask" className="btn-primary inline-flex">
         New question
       </Link>
-    </div>
+    </PickbotScreen>
   );
 }
