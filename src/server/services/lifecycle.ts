@@ -1,4 +1,5 @@
 import { and, desc, eq, gt, gte, isNotNull, isNull, lt, notInArray, sql } from "drizzle-orm";
+import { ANON_NAME, isAnon } from "@/lib/anon";
 import { db } from "../db";
 import { battles, emailLog, options, outcomes, reasonHelpful, users, votes, type Battle } from "../db/schema";
 import { getEconomy } from "./config";
@@ -99,7 +100,7 @@ export async function queueOutcomeEmails(slug: string) {
       data: {
         title: publicTitle(row.b),
         slug: row.b.slug,
-        poster: row.poster.name || `@${row.poster.handle}`,
+        poster: isAnon(row.b.tags) ? ANON_NAME : row.poster.name || `@${row.poster.handle}`,
         picked,
         thumb: row.o.thumb,
         calledIt,

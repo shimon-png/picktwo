@@ -199,13 +199,23 @@ export function BattleClient({ initial, signedIn, shareUrl, source = "link" }: {
         )}
         {!v.isOwner && (
           <div className="flex items-center gap-2 text-xs text-zinc-500">
-            <Link href={`/u/${v.author.handle}`} className="inline-flex items-center gap-1.5 py-1 hover:underline">
-              <Avatar name={v.author.name || v.author.handle || "?"} seed={v.author.handle ?? undefined} src={v.author.image} size={24} />
-              {v.author.name || `@${v.author.handle}`}
-              <ExpertBadge tier={v.author.tier} />
-            </Link>
+            {v.author.handle ? (
+              <Link href={`/u/${v.author.handle}`} className="inline-flex items-center gap-1.5 py-1 hover:underline">
+                <Avatar name={v.author.name || v.author.handle || "?"} seed={v.author.handle ?? undefined} src={v.author.image} size={24} />
+                {v.author.name || `@${v.author.handle}`}
+                <ExpertBadge tier={v.author.tier} />
+              </Link>
+            ) : (
+              <span className="inline-flex items-center gap-1.5 py-1">
+                <Avatar name={v.author.name || "?"} seed={v.id} src={null} size={24} />
+                {v.author.name || "Someone"}
+              </span>
+            )}
             · {timeAgo(v.createdAt)}
           </div>
+        )}
+        {v.isOwner && v.anon && (
+          <p className="w-fit rounded-full bg-violet-soft px-2.5 py-1 text-xs font-bold text-violet">Posted anonymously · only you can see it&rsquo;s yours</p>
         )}
       </header>
 

@@ -61,6 +61,8 @@ export const createBattleInput = z.object({
   /** Ignored: data use follows the author's account setting (Settings → Data & privacy). */
   dataConsent: z.boolean().optional(),
   options: z.tuple([optionInput, optionInput]),
+  /** "Post anonymously" (lib/anon.ts): shown as "Anonymous" to everyone but the poster. */
+  anonymous: z.boolean().optional(),
   /** Admin only: publish under this username (created if it doesn't exist). */
   postAs: z
     .string()

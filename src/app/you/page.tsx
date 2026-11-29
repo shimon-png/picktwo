@@ -381,6 +381,11 @@ function BattleRow({
               <PickbotMark className="size-3" /> Asked via Pickbot · anonymous to others
             </span>
           )}
+          {!pickbotThread && b.anon && (
+            <span className="mt-0.5 inline-flex items-center gap-1 rounded-full bg-violet-soft px-2 py-0.5 text-[11px] text-violet" title="Others see it as “Anonymous”">
+              Posted anonymously · only you know it&rsquo;s yours
+            </span>
+          )}
           <span className={cn("flex items-center gap-1 truncate text-xs", awaiting ? "font-medium text-pink" : "text-zinc-500")}>
             {picked && <Check className="size-3.5 shrink-0 text-ok" aria-hidden />}
             <span className="truncate">{status}</span>

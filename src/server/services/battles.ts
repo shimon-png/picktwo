@@ -1,5 +1,6 @@
 import { after } from "next/server";
 import { PICKBOT_HANDLE, PICKBOT_NAME } from "@/lib/pickbot";
+import { ANON_NAME, isAnon } from "@/lib/anon";
 import { tagBattle } from "./tagging";
 import { and, desc, eq, inArray, isNotNull, lt, sql, notInArray, or } from "drizzle-orm";
 import { db, type DbOrTx } from "../db";
@@ -103,8 +104,13 @@ export async function createBattle(actor: User, input: CreateBattleInput, opts: 
         title: input.title,
         context: input.context || null,
         categoryId: DEFAULT_CATEGORY_ID,
-        tags: opts.pickbot ? { ...cleanTags(input.tags), pickbot: true } : cleanTags(input.tags),
-        visibility: input.visibility,
+        tags: opts.pickbot
+          ? { ...cleanTags(input.tags), pickbot: true }
+          : input.anonymous
+            ? { ...cleanTags(input.tags), anon: true }
+            : cleanTags(input.tags),
+        // An anonymous battle can't be friends-only: that would tell your friends it's yours.
+        visibility: input.anonymous && input.visibility === "FRIENDS" ? "PUBLIC" : input.visibility,
         status: screen.verdict === "review" ? "HIDDEN" : "OPEN",
         deadline,
         dataConsent: user.dataConsent,
@@ -139,6 +145,7 @@ export async function createBattle(actor: User, input: CreateBattleInput, opts: 
       battleId: result.battle.id,
       visibility: input.visibility,
       hours,
+      anon: !!input.anonymous && !opts.pickbot,
       ...(user.id !== actor.id ? { postedBy: actor.id } : {}),
       // Snapshot of what was posted (data brain): later edits or seed rewrites never erase the original.
       title: input.title,
@@ -351,7 +358,12 @@ export async function getBattleView(slug: string, viewer: { user: User | null; d
     isOpen,
     deadline: b.deadline.toISOString(),
     createdAt: b.createdAt.toISOString(),
-    author: { id: author.id, name: author.name, handle: author.handle, image: author.image, tier: expertTier(author.correctPicks, economy) },
+    // "Post anonymously": only the poster sees it's theirs; everyone else (admins too) sees "Anonymous".
+    author:
+      isAnon(b.tags) && !isOwner
+        ? { id: "", name: ANON_NAME, handle: null as string | null, image: null as string | null, tier: "NONE" as ExpertTier }
+        : { id: author.id, name: author.name, handle: author.handle as string | null, image: author.image, tier: expertTier(author.correctPicks, economy) },
+    anon: isAnon(b.tags),
     options: { A, B },
     results,
     /** "Expert score": votes from Expert and Super expert voters only (status when they voted). */
@@ -566,6 +578,8 @@ export type BattleCard = {
   authorImage: string | null;
   authorKidAges: string[];
   authorTier: ExpertTier;
+  /** Posted anonymously (lib/anon.ts): the author fields above already say "Anonymous". */
+  anon: boolean;
   /** Expert score (Expert+ voters only); null when no expert voted. */
   expert: { a: number; b: number; total: number } | null;
   kidAgeTags: string[];
@@ -621,7 +635,13 @@ export async function hydrateCards(
     expertScores(ids, economy.expertAt),
   ]);
   const picks = new Map(authors.map((a) => [a.id, a.correctPicks]));
-  return rows.map(({ b, authorHandle, authorName, authorImage, authorKidAges, oChosen, oThumb, oNote }) => {
+  return rows.map(({ b, oChosen, oThumb, oNote, ...author }) => {
+    // "Post anonymously" (lib/anon.ts): nothing on the card points back to the poster, not even for the poster.
+    const anon = isAnon(b.tags);
+    const authorHandle = anon ? null : author.authorHandle;
+    const authorName = anon ? ANON_NAME : author.authorName;
+    const authorImage = anon ? null : author.authorImage;
+    const authorKidAges = anon ? null : author.authorKidAges;
     const A = opts.find((o) => o.battleId === b.id && o.side === "A");
     const B = opts.find((o) => o.battleId === b.id && o.side === "B");
     return {
@@ -645,7 +665,8 @@ export async function hydrateCards(
       authorName,
       authorImage: authorImage ?? null,
       authorKidAges: authorKidAges ?? [],
-      authorTier: expertTier(picks.get(b.authorId) ?? 0, economy),
+      authorTier: anon ? "NONE" : expertTier(picks.get(b.authorId) ?? 0, economy),
+      anon,
       expert: experts.get(b.id) ?? null,
       kidAgeTags: b.tags?.target?.kidAges ?? b.tags?.kidAge ?? [],
       outcome: oChosen ? { chosen: oChosen, thumb: oThumb, note: oNote } : null,

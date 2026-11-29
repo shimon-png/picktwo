@@ -245,6 +245,27 @@ body {
   background: #b9a4ff; color: #15112b;
 }
 
+/* "Post anonymously" row in the composer (lib/anon.ts; Alex, Nov 29): a bright lavender tile when on, a quiet
+ * outline when off; the switch knob slides. Theme-independent like the qtiles. */
+.anon-row {
+  display: flex; align-items: center; gap: 0.75rem; cursor: pointer; border-radius: 16px; padding: 0.75rem 0.875rem;
+  color: var(--color-ink);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, #a991ff 55%, transparent);
+  transition: background 0.15s ease;
+}
+.anon-row-on { color: #15112b; background: linear-gradient(160deg, #e6dcff, #b9a4ff); box-shadow: 0 3px 0 rgb(0 0 0 / 0.18); }
+.anon-row:focus-within { outline: 2px solid #a991ff; outline-offset: 2px; }
+.anon-switch {
+  position: relative; flex-shrink: 0; width: 44px; height: 26px; border-radius: 999px;
+  background: color-mix(in oklab, var(--color-ink) 22%, transparent); transition: background 0.15s ease;
+}
+.anon-switch::after {
+  content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 999px;
+  background: #ffffff; box-shadow: 0 1px 2px rgb(0 0 0 / 0.3); transition: transform 0.15s ease;
+}
+.anon-row-on .anon-switch { background: #6b4dff; }
+.anon-row-on .anon-switch::after { transform: translateX(18px); }
+
 /* ------------------------------------------------------------------
  * Themes (Nov 2026). Arcade Night is the default (DEFAULT_THEME in
  * lib/theme-preview.ts, rendered on <html>). ?theme=prompt / fizz / arcade

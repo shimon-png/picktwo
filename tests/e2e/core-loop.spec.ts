@@ -98,6 +98,45 @@ async function snap(page: Page, name: string) {
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/${name}.png` });
 }
 
+test("post anonymously: ticked on a touchy question, Anonymous to voters, only the poster knows", async ({ browser }) => {
+  const poster = await newUser(browser, "anonposter");
+  const handle = `anonposter_${stamp}`.slice(0, 20);
+  await poster.goto("/post");
+  await poster.getByRole("button", { name: "Name for option A" }).click();
+  await poster.getByLabel("Name of option A").fill("I'm right");
+  await poster.getByLabel("Name of option B").fill("He's right");
+  await poster.getByRole("button", { name: "Continue" }).click();
+  const sheet = poster.getByRole("dialog", { name: "Review & publish" });
+  const box = sheet.getByRole("checkbox", { name: /Post anonymously/ });
+  await expect(box).not.toBeChecked();
+  await sheet.getByLabel("Question").fill(`My husband skipped my mom's birthday for poker. Who's right? ${stamp}`);
+  await expect(box).toBeChecked(); // touchy words tick it for them
+  await expect(sheet.getByRole("group", { name: "Who can vote" }).getByRole("button", { name: "Friends", exact: true })).toHaveCount(0); // friends-only would give it away
+  await snap(poster, "anon-01-review");
+  await sheet.getByRole("button", { name: "Publish & share" }).click();
+  await poster.waitForURL(/\/b\/[A-Za-z0-9]{8}\/published/);
+  await poster.getByRole("link", { name: "View my battle" }).click();
+  await poster.waitForURL(/\/b\/[A-Za-z0-9]{8}$/);
+  const url = poster.url().split("?")[0];
+  await expect(poster.getByText(/Posted anonymously · only you can see it/)).toBeVisible();
+  await snap(poster, "anon-02-owner");
+
+  // A voter sees "Anonymous", with no link to the poster's profile.
+  const voter = await newUser(browser, "anonvoter");
+  await voter.goto(url);
+  await expect(voter.locator("header").getByText(/Anonymous/).first()).toBeVisible();
+  await expect(voter.locator(`a[href="/u/${handle}"]`)).toHaveCount(0);
+  await expect(voter.getByText(handle)).toHaveCount(0);
+  await snap(voter, "anon-03-voter");
+
+  // Not on the poster's public profile; still in their own Your battles.
+  await voter.goto(`/u/${handle}`);
+  await expect(voter.getByText(/My husband skipped/)).toHaveCount(0);
+  await poster.goto("/you");
+  await expect(poster.getByText(/Posted anonymously · only you know/).first()).toBeVisible();
+  await snap(poster, "anon-04-your-battles");
+});
+
 test("post → vote (anon + signed in) → close the loop → called it", async ({ browser }) => {
   // Poster creates a battle: options first, then the review sheet
   const poster = await newUser(browser, "poster");
@@ -116,7 +155,8 @@ test("post → vote (anon + signed in) → close the loop → called it", async 
   await expect(sheet.getByLabel(/The story/)).toHaveCount(0); // asked on the options step now
   await sheet.getByLabel("Question").fill(`Gift for my 6 y/o ${stamp}`);
   await expect(sheet.getByText(/Kid’s age/)).toHaveCount(0);
-  await expect(sheet.getByRole("checkbox")).toHaveCount(0); // data use lives in Settings now
+  await expect(sheet.getByRole("checkbox")).toHaveCount(1); // data use lives in Settings now; the one box is "Post anonymously"
+  await expect(sheet.getByRole("checkbox", { name: /Post anonymously/ })).not.toBeChecked(); // a gift question isn't touchy
   await sheet.getByRole("button", { name: /Target a specific group/ }).click();
   await sheet.getByRole("button", { name: "Parents", exact: true }).click();
   await sheet.getByRole("button", { name: "5–8" }).click();

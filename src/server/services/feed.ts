@@ -8,6 +8,7 @@ import { feedScore, tieredPick, shuffleFactor, shuffleSeed, engagementFactor, in
 import { missingAxesFor } from "./taste-profile";
 import { battleAxes } from "@/lib/taste-profile";
 import { friendIds, hydrateCards, type BattleCard } from "./battles";
+import { isAnon } from "@/lib/anon";
 import { matchesTarget } from "./targeting";
 import { isHumanBattle } from "@/lib/auto-seed";
 import { activeMindTopic } from "./mind";
@@ -144,8 +145,9 @@ export async function getDeck(
       categoryId: r.b.categoryId,
       kidAgeTags: r.b.tags?.target?.kidAges ?? r.b.tags?.kidAge ?? [],
       authorCountry: r.authorCountry,
-      isFriend: friends.has(r.b.authorId),
-      isFollowed: followed.has(r.b.authorId),
+      // No friend/follow lift for anonymous battles: a boost from someone you follow would hint who posted it.
+      isFriend: !isAnon(r.b.tags) && friends.has(r.b.authorId),
+      isFollowed: !isAnon(r.b.tags) && followed.has(r.b.authorId),
       votes: r.b.votesA + r.b.votesB,
       hoursUntilDeadline: (r.b.deadline.getTime() - now.getTime()) / 3600_000,
       hoursSincePublish: (now.getTime() - r.b.createdAt.getTime()) / 3600_000,

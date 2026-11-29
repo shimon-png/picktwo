@@ -12,6 +12,7 @@ import { OptionEditor, type OptionDraft } from "./OptionEditor";
 import { cleanTarget, type BattleTarget } from "@/server/services/targeting";
 import { useZipTargets } from "@/lib/use-zip";
 import { TOPICS, isTopic, type TopicId } from "@/lib/topics";
+import { suggestAnon } from "@/lib/anon";
 
 type Visibility = "PUBLIC" | "LINK_ONLY" | "FRIENDS";
 const DRAFT_KEY = "pt:draft";
@@ -48,6 +49,8 @@ export function ComposeForm({
   const [zipText, setZipText] = useState("");
   const [deadline, setDeadline] = useState<number>(24);
   const [visibility, setVisibility] = useState<Visibility>("PUBLIC");
+  // "Post anonymously" (lib/anon.ts): ticked for them on touchy questions until they choose themselves.
+  const [anonChoice, setAnonChoice] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
   const [loaded, setLoaded] = useState(false);
 
@@ -71,6 +74,7 @@ export function ComposeForm({
         // Drafts saved before the 5-day max could hold 168 (7 days): fall back to the longest preset still offered.
         if (d.deadline) setDeadline(DEADLINE_PRESETS.some((p) => p.hours === d.deadline) ? d.deadline : DEADLINE_PRESETS[DEADLINE_PRESETS.length - 1].hours);
         if (d.visibility) setVisibility(d.visibility);
+        if (typeof d.anon === "boolean") setAnonChoice(d.anon);
       }
     } catch {}
     setLoaded(true);
@@ -78,9 +82,9 @@ export function ComposeForm({
   useEffect(() => {
     if (!loaded) return;
     try {
-      localStorage.setItem(DRAFT_KEY, JSON.stringify({ a, b, context, title, titleEdited, target, topic, zipText, deadline, visibility }));
+      localStorage.setItem(DRAFT_KEY, JSON.stringify({ a, b, context, title, titleEdited, target, topic, zipText, deadline, visibility, anon: anonChoice }));
     } catch {}
-  }, [loaded, a, b, context, title, titleEdited, target, topic, zipText, deadline, visibility]);
+  }, [loaded, a, b, context, title, titleEdited, target, topic, zipText, deadline, visibility, anonChoice]);
 
   const zips = zipText
     .split(/[,\s]+/)
@@ -94,6 +98,10 @@ export function ComposeForm({
   const suggestedTitle = `${a.label.trim()} or ${b.label.trim()}?`.slice(0, 100);
   const question = titleEdited ? title : suggestedTitle;
   const tier = pointsTier(pp, tiers.highAt, tiers.topAt);
+  const anon = anonChoice ?? suggestAnon({ title: question, context, labels: [a.label, b.label], topic });
+  // Friends-only would tell your friends it's yours, so anonymous posts go to everyone (or link only).
+  const audience = anon ? AUDIENCE.filter((o) => o.id !== "FRIENDS") : AUDIENCE;
+  const shownVisibility: Visibility = anon && visibility === "FRIENDS" ? "PUBLIC" : visibility;
 
   function openReview() {
     if (!ready) return;
@@ -110,8 +118,9 @@ export function ComposeForm({
           context: context.trim(),
           ...(isAdmin && postAs.trim() ? { postAs: postAs.trim() } : {}),
           tags: { ...(cleanedTarget ? { target: cleanedTarget } : {}), ...(topic ? { topic } : {}) },
-          visibility,
+          visibility: shownVisibility,
           deadlineHours: deadline,
+          ...(anon && !(isAdmin && postAs.trim()) ? { anonymous: true } : {}),
           options: [clean(a), clean(b)],
         },
       });
@@ -239,6 +248,22 @@ export function ComposeForm({
                   ))}
                 </div>
               </div>
+              <label className={cn("anon-row", anon && "anon-row-on")}>
+                <input
+                  type="checkbox"
+                  className="sr-only"
+                  checked={anon}
+                  onChange={(e) => setAnonChoice(e.target.checked)}
+                  aria-describedby="anon-desc"
+                />
+                <span className="anon-switch" aria-hidden />
+                <span className="min-w-0 flex-1">
+                  <span className="block text-[15px] font-bold">Post anonymously</span>
+                  <span id="anon-desc" className="block text-xs opacity-80">
+                    {anon ? "Voters see “Anonymous”, not your name. Only you can see it’s yours." : "Voters see your username."}
+                  </span>
+                </span>
+              </label>
               <div className="rounded-lg shadow-ring">
                 <button
                   type="button"
@@ -338,20 +363,20 @@ export function ComposeForm({
 
               <fieldset>
                 <legend className="label">Who can vote</legend>
-                <div className="grid grid-cols-3 gap-2">
-                  {AUDIENCE.map((o) => (
+                <div className={cn("grid gap-2", audience.length === 3 ? "grid-cols-3" : "grid-cols-2")}>
+                  {audience.map((o) => (
                     <button
                       key={o.id}
                       type="button"
-                      aria-pressed={visibility === o.id}
+                      aria-pressed={shownVisibility === o.id}
                       onClick={() => setVisibility(o.id)}
-                      className={cn("rounded-lg py-2 text-sm shadow-ring", visibility === o.id ? "bg-accent-900 text-accent ring-1 ring-accent" : "bg-white text-ink")}
+                      className={cn("rounded-lg py-2 text-sm shadow-ring", shownVisibility === o.id ? "bg-accent-900 text-accent ring-1 ring-accent" : "bg-white text-ink")}
                     >
                       {o.label}
                     </button>
                   ))}
                 </div>
-                <p className="mt-1.5 text-xs text-zinc-500">{AUDIENCE.find((o) => o.id === visibility)!.desc}</p>
+                <p className="mt-1.5 text-xs text-zinc-500">{AUDIENCE.find((o) => o.id === shownVisibility)!.desc}</p>
               </fieldset>
 
               <div className="flex items-center gap-3 rounded-lg bg-accent-900 px-3.5 py-3">
