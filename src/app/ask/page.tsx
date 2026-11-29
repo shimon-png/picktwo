@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Lock, Sparkles } from "lucide-react";
+import { History, Sparkles } from "lucide-react";
 import { getCurrentUser, isAdmin } from "@/server/viewer";
 import { onboardingUrl, profileIncomplete } from "@/lib/profile";
 import { getEconomy } from "@/server/services/config";
@@ -8,13 +8,13 @@ import { answersLeftFor, isPlus, listThreads, pickbotAccess } from "@/server/ser
 import { profileProgressFor } from "@/server/services/profile-progress";
 import { ProfileBar } from "@/components/taste/ProfileBar";
 import { AskComposer } from "@/components/pickbot/AskComposer";
-import { PickbotHistory } from "@/components/pickbot/History";
+import { BotBubble, ChatHeader } from "@/components/pickbot/Chat";
 import { presetById } from "@/lib/asking";
 
 export const metadata = { title: "Ask Pickbot" };
 export const dynamic = "force-dynamic";
 
-/** Ask (Pickbot PRD S1): the profile bar, the question box with examples, and your past questions. */
+/** Ask (Pickbot PRD S1): a chat window with Pickbot; past questions live at /ask/questions. */
 export default async function AskPage({ searchParams }: { searchParams: Promise<{ preset?: string; q?: string; mine?: string }> }) {
   // "People like you are asking" (lib/asking.ts): the tapped question comes filled in, through sign-up and onboarding.
   const sp = await searchParams;
@@ -49,21 +49,40 @@ export default async function AskPage({ searchParams }: { searchParams: Promise<
     );
   }
   const [progress, left, threads, e] = await Promise.all([profileProgressFor({ user, deviceId: null }), answersLeftFor(user!), listThreads(user), getEconomy()]);
+  const first = user!.name?.trim().split(/\s+/)[0];
+  const status = left != null && !isPlus(user) ? `Online · ${left} of ${e.pickbotFreePerDay} free answers left today` : "Online";
   return (
-    <div className="space-y-5 pt-2">
+    // A chat window (Alex, Nov 29): title bar, Pickbot's greeting in bubbles, examples + message bar docked at the bottom.
+    <div className="-mb-12 flex min-h-[calc(100dvh-8.5rem)] flex-col gap-4 md:mb-0 md:min-h-[calc(100dvh-7rem)]">
+      <h1 className="sr-only">Ask Pickbot</h1>
+      <ChatHeader
+        status={status}
+        right={
+          <Link href="/ask/questions" className="flex shrink-0 items-center gap-1.5 rounded-full bg-violet-soft px-3 py-1.5 text-[13px] font-semibold text-violet">
+            <History className="size-4" aria-hidden />
+            Your questions
+            {threads.length > 0 && <span className="tabular-nums opacity-70">{threads.length}</span>}
+          </Link>
+        }
+      />
       {progress && !progress.complete && <ProfileBar p={progress} place="ask" />}
-      <Intro />
-      {preset ? <AskComposer initialText={preset.q} preset={preset.id} /> : typed ? <AskComposer initialText={typed} /> : <AskComposer examples focus={sp.mine === "1"} />}
-      <p className="flex items-center gap-1.5 text-[12px] text-ink/50">
-        <Lock className="size-3.5" /> Your questions will be anonymized and get the crowd’s answer as well! You can always opt-out.
-        {left != null && !isPlus(user) && (
-          <span className="ml-auto">
-            {left} of {e.pickbotFreePerDay} free answers left today
-          </span>
-        )}
-      </p>
-      {left === 0 && <div className="card px-4 py-3 text-[14px]">You’ve used today’s free answers. Come back tomorrow for more.</div>}
-      <PickbotHistory rows={threads} />
+      <div className="space-y-2">
+        <BotBubble>
+          Hi{first ? ` ${first}` : ""}! 👋 I’m Pickbot. Stuck on a choice? Ask me in your own words, and add photos if it helps.
+        </BotBubble>
+        <BotBubble avatar={false}>
+          I answer <b>for you</b>, from your taste, and the crowd votes on it too.
+        </BotBubble>
+        {left === 0 && <BotBubble avatar={false}>You’ve used today’s free answers. Come back tomorrow for more.</BotBubble>}
+      </div>
+      <div className="flex-1" />
+      {preset ? (
+        <AskComposer initialText={preset.q} preset={preset.id} dock="tabs" />
+      ) : typed ? (
+        <AskComposer initialText={typed} dock="tabs" />
+      ) : (
+        <AskComposer examples focus={sp.mine === "1"} dock="tabs" placeholder="Message Pickbot…" />
+      )}
     </div>
   );
 }
