@@ -167,14 +167,14 @@ function Thumb({ img, label, side, mine }: { img: string | null; label: string; 
     <span
       className={cn(
         "relative block size-12 shrink-0 overflow-hidden rounded-lg",
-        side === "A" ? "bg-a-soft" : "bg-b-soft",
+        side === "A" ? "opt-light-a" : "opt-light-b",
         mine ? (side === "A" ? "ring-2 ring-a" : "ring-2 ring-b") : "opacity-50",
       )}
     >
       {img ? (
         <img src={img} alt="" className="size-full object-cover" loading="lazy" />
       ) : (
-        <span className={cn("flex size-full items-center justify-center p-1 text-center text-[10px] leading-tight", side === "A" ? "text-a" : "text-b")}>{label.slice(0, 20)}</span>
+        <span className={cn("flex size-full items-center justify-center p-1 text-center text-[10px] leading-tight")}>{label.slice(0, 20)}</span>
       )}
     </span>
   );

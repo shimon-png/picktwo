@@ -71,9 +71,7 @@ export function OptionFace({
     <span
       className={cn(
         "relative flex h-full w-full flex-col overflow-hidden rounded-[14px] text-left transition",
-        isA
-          ? "bg-gradient-to-b from-a-soft to-white"
-          : "bg-gradient-to-b from-b-soft to-white",
+        isA ? "opt-light-a" : "opt-light-b",
         className,
       )}
     >

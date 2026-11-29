@@ -254,6 +254,17 @@ html[data-theme="arcade"] .ready-title { color: #c6ff3d; }
 .ready-opt-a { background: #c4d4ff; }
 .ready-opt-b { background: #ffd0c2; }
 .ready-opt-photo { align-self: flex-end; color: #fff; text-shadow: 0 1px 4px rgb(0 0 0 / 0.6); font-size: 14px; }
+/* Light option boxes (Alex, Nov 29 2026: "the inside A and B are so dark"): the same light blue / light peach as
+ * .optcard on every theme, with dark text. Used by the composer option editors, option faces and thumbnails. */
+.opt-light-a { background: #c4d4ff; color: #1d1a2e; }
+.opt-light-b { background: #ffd0c2; color: #1d1a2e; }
+.opt-light-btn { background: rgb(255 255 255 / 0.72); color: #1d1a2e; box-shadow: 0 1px 2px rgb(29 26 46 / 0.12); }
+.opt-light-btn:hover { background: #fff; }
+.opt-light-btn svg { color: rgb(29 26 46 / 0.6); }
+.opt-light-empty { background: #dde6ff; border: 1.5px dashed rgb(29 26 46 / 0.22); color: #1d1a2e; }
+.opt-light-empty-b { background: #ffe3da; }
+.opt-light-input { background: #fff !important; color: #1d1a2e !important; }
+.opt-light-input::placeholder { color: rgb(29 26 46 / 0.45) !important; }
 .ready-chip { display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; padding: 8px 13px; font-size: 14px; font-weight: 600; color: var(--color-ink); background: var(--color-surface); box-shadow: var(--shadow-ring); }
 .step { border-radius: 16px; padding: 13px 14px; background: var(--color-white); box-shadow: var(--shadow-ring); }
 .step-open { box-shadow: 0 0 0 2px var(--color-accent); }

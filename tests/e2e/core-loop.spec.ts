@@ -111,6 +111,8 @@ test("post anonymously: ticked on a touchy question, Anonymous to voters, only t
   // "Ready to post": smart defaults summary.
   const sheet = poster.getByRole("dialog", { name: "Ready to post" });
   await expect(sheet.getByRole("button", { name: /Your name/ })).toBeVisible(); // "I'm right or He's right?" isn't touchy
+  await expect(sheet.getByRole("button", { name: "Publish & share" })).toBeInViewport(); // the green button is always on screen
+  await poster.waitForTimeout(400); // let the sheet finish sliding up
   await snap(poster, "flow-2-ready-default");
   await sheet.getByRole("button", { name: "Edit the question" }).click();
   await sheet.getByLabel("Question").fill(`My husband skipped my mom's birthday for poker. Who's right? ${stamp}`);

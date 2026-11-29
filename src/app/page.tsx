@@ -230,11 +230,11 @@ export default async function HomePage() {
 
 function Tile({ img, label, side, className }: { img: string | null; label: string; side: "A" | "B"; className?: string }) {
   return (
-    <span className={cn("relative block overflow-hidden", side === "A" ? "bg-gradient-to-b from-a-soft to-white" : "bg-gradient-to-b from-b-soft to-white", className)}>
+    <span className={cn("relative block overflow-hidden", side === "A" ? "opt-light-a" : "opt-light-b", className)}>
       {img ? (
         <img src={img} alt="" className="absolute inset-0 size-full object-cover" loading="lazy" />
       ) : (
-        <span className={cn("flex size-full items-center justify-center p-2 text-center text-[13px] leading-tight", side === "A" ? "text-a" : "text-b")}>{label}</span>
+        <span className={cn("flex size-full items-center justify-center p-2 text-center text-[13px] leading-tight")}>{label}</span>
       )}
     </span>
   );

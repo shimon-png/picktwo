@@ -27,7 +27,7 @@ export function OptionEditor({ side, value, onChange }: { side: "A" | "B"; value
   const nameRef = useRef<HTMLInputElement>(null);
   const isA = side === "A";
   const preview = value.imageUrl || value.urlImage;
-  const filled = !!preview || !!value.url || mode === "text";
+  const filled = !!preview || !!value.url || mode === "text" || !!value.label.trim();
 
   async function onFile(f?: File) {
     if (!f) return;
@@ -77,7 +77,7 @@ export function OptionEditor({ side, value, onChange }: { side: "A" | "B"; value
       <div
         className={cn(
           "relative min-h-[120px] flex-1 overflow-hidden rounded-xl",
-          filled ? (isA ? "bg-gradient-to-b from-a-soft to-white shadow-ring" : "bg-gradient-to-b from-b-soft to-white shadow-ring") : "border-[1.5px] border-dashed border-ink/20",
+          filled ? (isA ? "opt-light-a shadow-ring" : "opt-light-b shadow-ring") : cn("opt-light-empty", !isA && "opt-light-empty-b"),
         )}
       >
         <span
@@ -90,9 +90,10 @@ export function OptionEditor({ side, value, onChange }: { side: "A" | "B"; value
         {preview && <img src={preview} alt="" className="absolute inset-0 size-full object-cover" />}
 
         {!preview && mode === "pick" && (
-          <div className="flex size-full items-center justify-center gap-2 p-3">
+          <div className="flex size-full flex-wrap content-center items-center justify-center gap-2 p-3">
+            {value.label.trim() && !busy && <p className="w-full pb-1 text-center text-lg leading-snug">{value.label}</p>}
             {busy ? (
-              <Loader2 className="size-6 animate-spin text-zinc-400" aria-label="Uploading" />
+              <Loader2 className="size-6 animate-spin opacity-50" aria-label="Uploading" />
             ) : (
               (
                 [
@@ -113,9 +114,9 @@ export function OptionEditor({ side, value, onChange }: { side: "A" | "B"; value
                   type="button"
                   onClick={on}
                   aria-label={`${label} for option ${side}`}
-                  className="flex w-[76px] flex-col items-center gap-1 rounded-lg bg-white py-2.5 text-[13px] text-ink shadow-ring hover:bg-surface"
+                  className="flex w-[76px] flex-col items-center gap-1 opt-light-btn rounded-lg py-2.5 text-[13px]"
                 >
-                  <Icon className="size-4 text-zinc-500" aria-hidden />
+                  <Icon className="size-4" aria-hidden />
                   {label}
                 </button>
               ))
@@ -128,7 +129,7 @@ export function OptionEditor({ side, value, onChange }: { side: "A" | "B"; value
           <div className="flex size-full flex-col items-center justify-center gap-2 px-4">
             <input
               autoFocus
-              className="input !bg-white"
+              className="input opt-light-input"
               placeholder="Paste a link"
               value={link}
               inputMode="url"
@@ -138,17 +139,17 @@ export function OptionEditor({ side, value, onChange }: { side: "A" | "B"; value
               aria-label={`Link for option ${side}`}
             />
             {busy && <Loader2 className="size-5 animate-spin text-zinc-400" />}
-            {value.url && !busy && <span className="line-clamp-2 text-center text-xs text-zinc-500">{value.urlTitle ?? value.url}</span>}
+            {value.url && !busy && <span className="line-clamp-2 text-center text-xs opacity-70">{value.urlTitle ?? value.url}</span>}
           </div>
         )}
 
         {!preview && mode === "text" && (
-          <div className="flex size-full items-center justify-center p-6 text-center text-lg text-ink">
-            {value.label || <span className="text-zinc-400">Type a name below</span>}
+          <div className="flex size-full items-center justify-center p-6 text-center text-lg">
+            {value.label || <span className="opacity-50">Type a name below</span>}
           </div>
         )}
 
-        {filled && (
+        {filled && (!!preview || !!value.url || mode !== "pick") && (
           <button type="button" onClick={clear} className="absolute right-2 top-2 z-10 rounded-full bg-black/55 p-1 text-white" aria-label={`Clear option ${side}`}>
             <X className="size-3.5" />
           </button>

@@ -332,11 +332,11 @@ export default async function YouPage() {
 
 function Thumb({ img, label, side }: { img: string | null; label: string; side: "A" | "B" }) {
   return (
-    <span className={cn("relative block size-9 shrink-0 overflow-hidden rounded-md", side === "A" ? "bg-a-soft" : "bg-b-soft")}>
+    <span className={cn("relative block size-9 shrink-0 overflow-hidden rounded-md", side === "A" ? "opt-light-a" : "opt-light-b")}>
       {img ? (
         <img src={img} alt="" className="size-full object-cover" loading="lazy" />
       ) : (
-        <span className={cn("flex size-full items-center justify-center text-[11px]", side === "A" ? "text-a" : "text-b")}>{label.slice(0, 2)}</span>
+        <span className={cn("flex size-full items-center justify-center text-[11px]")}>{label.slice(0, 2)}</span>
       )}
     </span>
   );
