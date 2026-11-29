@@ -105,21 +105,35 @@ test("post anonymously: ticked on a touchy question, Anonymous to voters, only t
   await poster.getByRole("button", { name: "Name for option A" }).click();
   await poster.getByLabel("Name of option A").fill("I'm right");
   await poster.getByLabel("Name of option B").fill("He's right");
+  await poster.getByLabel(/The story/).fill("Poker night was planned for weeks. Her party was set two days before.");
+  await snap(poster, "flow-1-options");
   await poster.getByRole("button", { name: "Continue" }).click();
-  const sheet = poster.getByRole("dialog", { name: "Review & publish" });
-  const box = sheet.getByRole("checkbox", { name: /Post anonymously/ });
-  await expect(box).not.toBeChecked();
+  // "Ready to post": smart defaults summary.
+  const sheet = poster.getByRole("dialog", { name: "Ready to post" });
+  await expect(sheet.getByRole("button", { name: /Your name/ })).toBeVisible(); // "I'm right or He's right?" isn't touchy
+  await snap(poster, "flow-2-ready-default");
+  await sheet.getByRole("button", { name: "Edit the question" }).click();
   await sheet.getByLabel("Question").fill(`My husband skipped my mom's birthday for poker. Who's right? ${stamp}`);
-  await expect(box).toBeChecked(); // touchy words tick it for them
+  await snap(poster, "flow-3-edit-question");
+  await sheet.getByRole("button", { name: "Next" }).click(); // → Topic
+  await snap(poster, "flow-4-topic");
+  await sheet.getByRole("button", { name: "Couples" }).click(); // → Post anonymously?
+  await expect(sheet.getByRole("radio", { name: /Anonymous/ })).toHaveAttribute("aria-checked", "true"); // touchy words picked it
+  await snap(poster, "flow-5-anonymous");
+  await sheet.getByRole("radio", { name: /Anonymous/ }).click(); // → Who should answer?
   await expect(sheet.getByRole("group", { name: "Who can vote" }).getByRole("button", { name: "Friends", exact: true })).toHaveCount(0); // friends-only would give it away
-  await snap(poster, "anon-01-review");
+  await snap(poster, "flow-6-who");
+  await sheet.getByRole("button", { name: "Done" }).click();
+  await expect(sheet.getByRole("button", { name: /🕶 Anonymous/ })).toBeVisible();
+  await snap(poster, "flow-7-ready-final");
   await sheet.getByRole("button", { name: "Publish & share" }).click();
   await poster.waitForURL(/\/b\/[A-Za-z0-9]{8}\/published/);
+  await snap(poster, "flow-8-published");
   await poster.getByRole("link", { name: "View my battle" }).click();
   await poster.waitForURL(/\/b\/[A-Za-z0-9]{8}$/);
   const url = poster.url().split("?")[0];
   await expect(poster.getByText(/Posted anonymously · only you can see it/)).toBeVisible();
-  await snap(poster, "anon-02-owner");
+  await snap(poster, "flow-9-owner");
 
   // A voter sees "Anonymous", with no link to the poster's profile.
   const voter = await newUser(browser, "anonvoter");
@@ -127,7 +141,7 @@ test("post anonymously: ticked on a touchy question, Anonymous to voters, only t
   await expect(voter.locator("header").getByText(/Anonymous/).first()).toBeVisible();
   await expect(voter.locator(`a[href="/u/${handle}"]`)).toHaveCount(0);
   await expect(voter.getByText(handle)).toHaveCount(0);
-  await snap(voter, "anon-03-voter");
+  await snap(voter, "flow-10-voter");
 
   // Not on the poster's public profile; still in their own Your battles.
   await voter.goto(`/u/${handle}`);
@@ -148,18 +162,20 @@ test("post → vote (anon + signed in) → close the loop → called it", async 
   await poster.getByLabel(/The story/).fill("Loves art, budget ~$50");
   await snap(poster, "01-new-battle");
   await poster.getByRole("button", { name: "Continue" }).click();
-  const sheet = poster.getByRole("dialog", { name: "Review & publish" });
-  await expect(sheet.getByLabel("Question")).toHaveValue("Lego Art Set or Paint easel?");
+  const sheet = poster.getByRole("dialog", { name: "Ready to post" });
   await expect(sheet.getByText(/Category/)).toHaveCount(0);
+  await expect(sheet.getByRole("button", { name: /Your name/ })).toBeVisible(); // a gift question isn't touchy
+  await expect(sheet.getByRole("checkbox")).toHaveCount(0); // data use lives in Settings now
+  await sheet.getByRole("button", { name: "Edit the question" }).click();
+  await expect(sheet.getByLabel("Question")).toHaveValue("Lego Art Set or Paint easel?");
   await expect(sheet.getByLabel(/Post as/)).toHaveCount(0); // admin-only
   await expect(sheet.getByLabel(/The story/)).toHaveCount(0); // asked on the options step now
   await sheet.getByLabel("Question").fill(`Gift for my 6 y/o ${stamp}`);
   await expect(sheet.getByText(/Kid’s age/)).toHaveCount(0);
-  await expect(sheet.getByRole("checkbox")).toHaveCount(1); // data use lives in Settings now; the one box is "Post anonymously"
-  await expect(sheet.getByRole("checkbox", { name: /Post anonymously/ })).not.toBeChecked(); // a gift question isn't touchy
-  await sheet.getByRole("button", { name: /Target a specific group/ }).click();
+  await sheet.getByRole("button", { name: /Who should answer/ }).click();
   await sheet.getByRole("button", { name: "Parents", exact: true }).click();
   await sheet.getByRole("button", { name: "5–8" }).click();
+  await sheet.getByRole("button", { name: "Next" }).click(); // → Voting closes in
   await sheet.getByRole("button", { name: "1 hour" }).click();
   await snap(poster, "02-review");
   await sheet.getByRole("button", { name: "Publish & share" }).click();

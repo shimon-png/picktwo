@@ -245,26 +245,21 @@ body {
   background: #b9a4ff; color: #15112b;
 }
 
-/* "Post anonymously" row in the composer (lib/anon.ts; Alex, Nov 29): a bright lavender tile when on, a quiet
- * outline when off; the switch knob slides. Theme-independent like the qtiles. */
-.anon-row {
-  display: flex; align-items: center; gap: 0.75rem; cursor: pointer; border-radius: 16px; padding: 0.75rem 0.875rem;
-  color: var(--color-ink);
-  box-shadow: inset 0 0 0 1px color-mix(in oklab, #a991ff 55%, transparent);
-  transition: background 0.15s ease;
-}
-.anon-row-on { color: #15112b; background: linear-gradient(160deg, #e6dcff, #b9a4ff); box-shadow: 0 3px 0 rgb(0 0 0 / 0.18); }
-.anon-row:focus-within { outline: 2px solid #a991ff; outline-offset: 2px; }
-.anon-switch {
-  position: relative; flex-shrink: 0; width: 44px; height: 26px; border-radius: 999px;
-  background: color-mix(in oklab, var(--color-ink) 22%, transparent); transition: background 0.15s ease;
-}
-.anon-switch::after {
-  content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 999px;
-  background: #ffffff; box-shadow: 0 1px 2px rgb(0 0 0 / 0.3); transition: transform 0.15s ease;
-}
-.anon-row-on .anon-switch { background: #6b4dff; }
-.anon-row-on .anon-switch::after { transform: translateX(18px); }
+/* Composer "Ready to post" sheet (smart defaults, Alex's pick Nov 29): battle preview, summary chips, and the
+ * "Change settings" steps (one open at a time). Panel colours follow the theme; option tiles match .optcard. */
+.ready-preview { display: block; border-radius: 18px; padding: 16px; background: var(--color-white); box-shadow: var(--shadow-ring); }
+.ready-title { display: block; font-family: var(--font-display); font-weight: 700; font-size: 19px; line-height: 1.25; color: var(--color-ink); }
+html[data-theme="arcade"] .ready-title { color: #c6ff3d; }
+.ready-opt { position: relative; display: flex; align-items: center; justify-content: center; overflow: hidden; height: 88px; border-radius: 14px; padding: 8px; text-align: center; font: 700 16px "Bricolage Grotesque", Inter, sans-serif; color: #1d1a2e; }
+.ready-opt-a { background: #c4d4ff; }
+.ready-opt-b { background: #ffd0c2; }
+.ready-opt-photo { align-self: flex-end; color: #fff; text-shadow: 0 1px 4px rgb(0 0 0 / 0.6); font-size: 14px; }
+.ready-chip { display: inline-flex; align-items: center; gap: 6px; border-radius: 999px; padding: 8px 13px; font-size: 14px; font-weight: 600; color: var(--color-ink); background: var(--color-surface); box-shadow: var(--shadow-ring); }
+.step { border-radius: 16px; padding: 13px 14px; background: var(--color-white); box-shadow: var(--shadow-ring); }
+.step-open { box-shadow: 0 0 0 2px var(--color-accent); }
+.step-num { display: grid; place-items: center; width: 24px; height: 24px; flex-shrink: 0; border-radius: 999px; font-size: 12px; font-weight: 700; color: var(--color-zinc-500); background: var(--color-surface); }
+.step-num-on { background: var(--color-accent); color: #06202b; }
+.step-next { margin-top: 12px; border-radius: 999px; padding: 8px 18px; font-size: 14px; font-weight: 700; color: #06202b; background: var(--color-accent); }
 
 /* ------------------------------------------------------------------
  * Themes (Nov 2026). Arcade Night is the default (DEFAULT_THEME in

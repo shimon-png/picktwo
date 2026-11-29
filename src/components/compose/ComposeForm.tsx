@@ -6,12 +6,10 @@ import { ArrowRight, ChevronDown, X } from "lucide-react";
 import { api, setPP, toast } from "@/lib/client";
 import { cn } from "@/lib/utils";
 import { AGE_RANGES, DEADLINE_PRESETS, KID_AGES, TITLE_MAX } from "@/lib/constants";
-import { pointsTier } from "@/server/services/priority";
-import { Bar } from "@/components/ui/Bar";
 import { OptionEditor, type OptionDraft } from "./OptionEditor";
 import { cleanTarget, type BattleTarget } from "@/server/services/targeting";
 import { useZipTargets } from "@/lib/use-zip";
-import { TOPICS, isTopic, type TopicId } from "@/lib/topics";
+import { TOPICS, isTopic, topicLabel, topicOf, type TopicId } from "@/lib/topics";
 import { suggestAnon } from "@/lib/anon";
 
 type Visibility = "PUBLIC" | "LINK_ONLY" | "FRIENDS";
@@ -24,13 +22,9 @@ const AUDIENCE: { id: Visibility; label: string; desc: string }[] = [
 ];
 
 export function ComposeForm({
-  pp,
-  tiers,
   openLoops,
   isAdmin = false,
 }: {
-  pp: number;
-  tiers: { highAt: number; topAt: number };
   openLoops: number;
   isAdmin?: boolean;
 }) {
@@ -45,12 +39,14 @@ export function ComposeForm({
   const [target, setTarget] = useState<BattleTarget>({});
   // The poster's own topic for the Vote deck topics (lib/topics.ts); optional, else we work it out from the words.
   const [topic, setTopic] = useState<TopicId | null>(null);
-  const [targetOpen, setTargetOpen] = useState(false);
   const [zipText, setZipText] = useState("");
   const [deadline, setDeadline] = useState<number>(24);
   const [visibility, setVisibility] = useState<Visibility>("PUBLIC");
   // "Post anonymously" (lib/anon.ts): ticked for them on touchy questions until they choose themselves.
   const [anonChoice, setAnonChoice] = useState<boolean | null>(null);
+  // Review sheet: the smart-defaults summary, or "Change settings" (one step open at a time).
+  const [settings, setSettings] = useState(false);
+  const [openSec, setOpenSec] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [loaded, setLoaded] = useState(false);
 
@@ -97,14 +93,24 @@ export function ComposeForm({
   const ready = a.label.trim().length > 0 && b.label.trim().length > 0;
   const suggestedTitle = `${a.label.trim()} or ${b.label.trim()}?`.slice(0, 100);
   const question = titleEdited ? title : suggestedTitle;
-  const tier = pointsTier(pp, tiers.highAt, tiers.topAt);
   const anon = anonChoice ?? suggestAnon({ title: question, context, labels: [a.label, b.label], topic });
   // Friends-only would tell your friends it's yours, so anonymous posts go to everyone (or link only).
   const audience = anon ? AUDIENCE.filter((o) => o.id !== "FRIENDS") : AUDIENCE;
   const shownVisibility: Visibility = anon && visibility === "FRIENDS" ? "PUBLIC" : visibility;
+  // What the summary shows: the topic they picked, else the one the deck would file it under.
+  const shownTopic: TopicId = topic ?? topicOf({ title: question, context, labelA: a.label, labelB: b.label });
+  const postingAs = isAdmin && postAs.trim() ? postAs.trim() : null;
+  const deadlineLabel = DEADLINE_PRESETS.find((d) => d.hours === deadline)?.label ?? `${deadline} hours`;
+  const audienceLabel = AUDIENCE.find((o) => o.id === shownVisibility)!.label;
+  const whoSummary = targetCount ? `${audienceLabel} · ${targetCount} filter${targetCount > 1 ? "s" : ""}` : audienceLabel;
+  function openSettings(sec: string | null) {
+    setSettings(true);
+    setOpenSec(sec);
+  }
 
   function openReview() {
     if (!ready) return;
+    setSettings(false);
     setReview(true);
   }
 
@@ -186,215 +192,272 @@ export function ComposeForm({
             <div className="mx-auto mt-2 h-1 w-9 shrink-0 rounded-full bg-zinc-300" aria-hidden />
             <div className="flex items-baseline justify-between px-4 pb-2 pt-3">
               <h2 id="review-title" className="text-lg">
-                Review &amp; publish
+                Ready to post
               </h2>
-              <span className="text-xs text-zinc-500">All optional</span>
-            </div>
-            <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-4 pb-4">
-              {isAdmin && (
-                <div className="rounded-lg bg-violet-soft p-3">
-                  <label className="label !text-violet" htmlFor="post-as">
-                    Post as (admin) — username
-                  </label>
-                  <div className="flex items-center gap-1.5">
-                    <span className="text-zinc-500">@</span>
-                    <input
-                      id="post-as"
-                      className="input !bg-white"
-                      placeholder="Leave empty to post as you"
-                      maxLength={21}
-                      autoCapitalize="none"
-                      autoCorrect="off"
-                      spellCheck={false}
-                      value={postAs}
-                      onChange={(e) => setPostAs(e.target.value.replace(/^@/, "").toLowerCase())}
-                    />
-                  </div>
-                  <p className="mt-1.5 text-xs text-zinc-600">The battle shows as posted by this user. A new profile is created if the username doesn’t exist.</p>
-                </div>
-              )}
-              <div>
-                <label className="label" htmlFor="title">
-                  Question
-                </label>
-                <input
-                  id="title"
-                  className="input"
-                  maxLength={TITLE_MAX}
-                  value={question}
-                  onChange={(e) => {
-                    setTitle(e.target.value);
-                    setTitleEdited(true);
-                  }}
-                />
-              </div>
-              <div>
-                <span className="label">Topic (optional)</span>
-                <div className="flex flex-wrap gap-1.5" role="group" aria-label="Topic">
-                  {TOPICS.map((t) => (
-                    <button
-                      key={t.id}
-                      type="button"
-                      aria-pressed={topic === t.id}
-                      onClick={() => setTopic(topic === t.id ? null : t.id)}
-                      className={cn(
-                        "rounded-full px-3 py-1.5 text-[13px] font-bold text-[#15112b] transition",
-                        `qtile-${t.tone}`,
-                        topic === t.id ? "ring-2 ring-ink ring-offset-1" : "opacity-60 hover:opacity-100",
-                      )}
-                    >
-                      {t.label}
-                    </button>
-                  ))}
-                </div>
-              </div>
-              <label className={cn("anon-row", anon && "anon-row-on")}>
-                <input
-                  type="checkbox"
-                  className="sr-only"
-                  checked={anon}
-                  onChange={(e) => setAnonChoice(e.target.checked)}
-                  aria-describedby="anon-desc"
-                />
-                <span className="anon-switch" aria-hidden />
-                <span className="min-w-0 flex-1">
-                  <span className="block text-[15px] font-bold">Post anonymously</span>
-                  <span id="anon-desc" className="block text-xs opacity-80">
-                    {anon ? "Voters see “Anonymous”, not your name. Only you can see it’s yours." : "Voters see your username."}
-                  </span>
-                </span>
-              </label>
-              <div className="rounded-lg shadow-ring">
-                <button
-                  type="button"
-                  className="flex w-full items-center justify-between gap-3 px-3.5 py-3 text-left"
-                  aria-expanded={targetOpen}
-                  aria-controls="target-panel"
-                  onClick={() => setTargetOpen((o) => !o)}
-                >
-                  <span>
-                    <span className="block text-[15px] text-ink">Target a specific group?</span>
-                    <span className="block text-xs text-zinc-500">
-                      {targetCount ? `${targetCount} filter${targetCount > 1 ? "s" : ""} · only matching people see it in Vote` : "Everyone can see it"}
-                    </span>
-                  </span>
-                  <ChevronDown className={cn("size-4 shrink-0 text-zinc-500 transition-transform", targetOpen && "rotate-180")} aria-hidden />
+              {settings && (
+                <button type="button" className="text-sm font-semibold text-accent" onClick={() => setSettings(false)}>
+                  Done
                 </button>
-                {targetOpen && (
-                  <div id="target-panel" className="space-y-4 border-t border-ink/10 px-3.5 pb-3.5 pt-3">
-                    <ChipGroup
-                      label="Parents"
-                      options={[
-                        { id: "YES", label: "Parents" },
-                        { id: "NO", label: "Not parents" },
-                      ]}
-                      value={target.parents ? [target.parents] : []}
-                      onChange={(v) => {
-                        const next = v.find((x) => x !== target.parents) as "YES" | "NO" | undefined;
-                        setTarget((t) => ({ ...t, parents: next, kidAges: next === "YES" ? t.kidAges : undefined }));
+              )}
+            </div>
+            <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-4">
+              {!settings ? (
+                // "Smart defaults" (Alex's pick, Nov 29): a preview + one row of what we set up; most people just publish.
+                <div className="space-y-4">
+                  <button type="button" className="ready-preview w-full text-left" onClick={() => openSettings("question")} aria-label="Edit the question">
+                    <span className="ready-title">{question.trim() || "Add a question"}</span>
+                    <span className="mt-3 grid grid-cols-2 gap-2">
+                      {[a, b].map((o, i) => (
+                        <span key={i} className={cn("ready-opt", i === 0 ? "ready-opt-a" : "ready-opt-b")}>
+                          {o.imageUrl || o.urlImage ? (
+                            // eslint-disable-next-line @next/next/no-img-element
+                            <img src={o.imageUrl || o.urlImage} alt="" className="absolute inset-0 size-full object-cover" />
+                          ) : null}
+                          <span className={cn("relative line-clamp-2", (o.imageUrl || o.urlImage) && "ready-opt-photo")}>{o.label.trim()}</span>
+                        </span>
+                      ))}
+                    </span>
+                  </button>
+                  <div>
+                    <div className="label">We set it up for you</div>
+                    <div className="flex flex-wrap gap-2">
+                      {postingAs && (
+                        <button type="button" className="ready-chip" onClick={() => openSettings("postas")}>
+                          @{postingAs}
+                        </button>
+                      )}
+                      {!postingAs && (
+                        <button type="button" className="ready-chip" onClick={() => openSettings("anon")}>
+                          {anon ? "🕶 Anonymous" : "🙂 Your name"}
+                        </button>
+                      )}
+                      <button type="button" className="ready-chip" onClick={() => openSettings("topic")}>
+                        🏷 {topicLabel(shownTopic)}
+                      </button>
+                      <button type="button" className="ready-chip" onClick={() => openSettings("who")}>
+                        👥 {whoSummary}
+                      </button>
+                      <button type="button" className="ready-chip" onClick={() => openSettings("closes")}>
+                        ⏱ {deadlineLabel}
+                      </button>
+                    </div>
+                    <button type="button" className="mt-3 text-sm text-zinc-500 underline" onClick={() => openSettings(null)}>
+                      Change settings
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                // "Change settings": DocuSign-style steps. One open at a time; a pick closes it and opens the next.
+                <div className="space-y-2.5">
+                  <Step id="question" n={1} title="Question" value={question.trim()} open={openSec} setOpen={setOpenSec}>
+                    <input
+                      id="title"
+                      aria-label="Question"
+                      className="input"
+                      maxLength={TITLE_MAX}
+                      value={question}
+                      onChange={(e) => {
+                        setTitle(e.target.value);
+                        setTitleEdited(true);
                       }}
                     />
-                    {target.parents === "YES" && (
-                      <ChipGroup
-                        label="With kids aged (optional)"
-                        options={KID_AGES.map((k) => ({ id: k.id, label: k.label }))}
-                        value={target.kidAges ?? []}
-                        onChange={(v) => setTarget((t) => ({ ...t, kidAges: v }))}
-                      />
-                    )}
-                    <ChipGroup
-                      label="Age"
-                      options={AGE_RANGES.map((r) => ({ id: r.id, label: r.label }))}
-                      value={target.ageRanges ?? []}
-                      onChange={(v) => setTarget((t) => ({ ...t, ageRanges: v }))}
-                    />
-                    <ChipGroup
-                      label="Men or women"
-                      options={[
-                        { id: "FEMALE", label: "Women" },
-                        { id: "MALE", label: "Men" },
-                      ]}
-                      value={target.sexes ?? []}
-                      onChange={(v) => setTarget((t) => ({ ...t, sexes: v as BattleTarget["sexes"] }))}
-                    />
-                    <div>
-                      <label className="label" htmlFor="target-zips">
-                        ZIP codes
-                      </label>
-                      <input
-                        id="target-zips"
-                        className="input"
-                        inputMode="text"
-                        autoCapitalize="characters"
-                        autoCorrect="off"
-                        placeholder="e.g. 10001, 11211"
-                        maxLength={200}
-                        value={zipText}
-                        onChange={(e) => setZipText(e.target.value)}
-                      />
-                      {zipTargets.invalid.length > 0 ? (
-                        <p className="mt-1.5 text-xs text-b">Not a real ZIP code or prefix: {zipTargets.invalid.join(", ")}</p>
-                      ) : (
-                        <p className="mt-1.5 text-xs text-zinc-500">Separate with commas. A shorter code like 941 matches every ZIP that starts with it.</p>
-                      )}
-                    </div>
-                    {targetCount > 0 && (
-                      <button
-                        type="button"
-                        className="text-[13px] text-zinc-600 underline"
-                        onClick={() => {
-                          setTarget({});
-                          setZipText("");
-                        }}
-                      >
-                        Clear filters
-                      </button>
-                    )}
-                  </div>
-                )}
-              </div>
-              <ChipGroup
-                label="Voting closes in"
-                options={DEADLINE_PRESETS.map((d) => ({ id: String(d.hours), label: d.label }))}
-                value={[String(deadline)]}
-                onChange={(v) => setDeadline(Number(v[0] ?? 24))}
-                single
-              />
-
-              <fieldset>
-                <legend className="label">Who can vote</legend>
-                <div className={cn("grid gap-2", audience.length === 3 ? "grid-cols-3" : "grid-cols-2")}>
-                  {audience.map((o) => (
-                    <button
-                      key={o.id}
-                      type="button"
-                      aria-pressed={shownVisibility === o.id}
-                      onClick={() => setVisibility(o.id)}
-                      className={cn("rounded-lg py-2 text-sm shadow-ring", shownVisibility === o.id ? "bg-accent-900 text-accent ring-1 ring-accent" : "bg-white text-ink")}
-                    >
-                      {o.label}
+                    <button type="button" className="step-next" onClick={() => setOpenSec("topic")}>
+                      Next
                     </button>
-                  ))}
+                  </Step>
+                  <Step id="topic" n={2} title="Topic" value={topic ? topicLabel(topic) : `${topicLabel(shownTopic)} (picked for you)`} open={openSec} setOpen={setOpenSec}>
+                    <div className="flex flex-wrap gap-1.5" role="group" aria-label="Topic">
+                      {TOPICS.map((t) => (
+                        <button
+                          key={t.id}
+                          type="button"
+                          aria-pressed={shownTopic === t.id}
+                          onClick={() => {
+                            setTopic(t.id);
+                            setOpenSec("anon");
+                          }}
+                          className={cn(
+                            "rounded-full px-3 py-1.5 text-[13px] font-bold text-[#15112b] transition",
+                            `qtile-${t.tone}`,
+                            shownTopic === t.id ? "ring-2 ring-ink ring-offset-1" : "opacity-80 hover:opacity-100",
+                          )}
+                        >
+                          {t.label}
+                        </button>
+                      ))}
+                    </div>
+                  </Step>
+                  {isAdmin && (
+                    <Step id="postas" n={3} title="Post as (admin)" value={postingAs ? `@${postingAs}` : "You"} open={openSec} setOpen={setOpenSec}>
+                      <div className="flex items-center gap-1.5">
+                        <span className="text-zinc-500">@</span>
+                        <input
+                          id="post-as"
+                          aria-label="Post as (admin) — username"
+                          className="input"
+                          placeholder="Leave empty to post as you"
+                          maxLength={21}
+                          autoCapitalize="none"
+                          autoCorrect="off"
+                          spellCheck={false}
+                          value={postAs}
+                          onChange={(e) => setPostAs(e.target.value.replace(/^@/, "").toLowerCase())}
+                        />
+                      </div>
+                      <p className="mt-1.5 text-xs text-zinc-500">The battle shows as posted by this user. A new profile is created if the username doesn’t exist.</p>
+                    </Step>
+                  )}
+                  {!postingAs && (
+                    <Step id="anon" n={isAdmin ? 4 : 3} title="Post anonymously?" value={anon ? "Anonymous" : "Your name"} open={openSec} setOpen={setOpenSec}>
+                      <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Post anonymously?">
+                        <button
+                          type="button"
+                          role="radio"
+                          aria-checked={anon}
+                          className={cn("qtile qtile-5 flex-col px-3 py-3.5 text-[15px]", anon && "ring-2 ring-ink ring-offset-2")}
+                          onClick={() => {
+                            setAnonChoice(true);
+                            setOpenSec("who");
+                          }}
+                        >
+                          🕶 Anonymous
+                          <span className="text-xs font-medium opacity-80">Voters see “Anonymous”</span>
+                        </button>
+                        <button
+                          type="button"
+                          role="radio"
+                          aria-checked={!anon}
+                          className={cn("qtile qtile-2 flex-col px-3 py-3.5 text-[15px]", !anon && "ring-2 ring-ink ring-offset-2")}
+                          onClick={() => {
+                            setAnonChoice(false);
+                            setOpenSec("who");
+                          }}
+                        >
+                          🙂 Show my name
+                          <span className="text-xs font-medium opacity-80">Voters see your username</span>
+                        </button>
+                      </div>
+                    </Step>
+                  )}
+                  <Step id="who" n={isAdmin ? 5 : 4} title="Who should answer?" value={whoSummary} open={openSec} setOpen={setOpenSec}>
+                    <div className="space-y-4">
+                      <fieldset>
+                        <legend className="label">Who can vote</legend>
+                        <div className={cn("grid gap-2", audience.length === 3 ? "grid-cols-3" : "grid-cols-2")}>
+                          {audience.map((o) => (
+                            <button
+                              key={o.id}
+                              type="button"
+                              aria-pressed={shownVisibility === o.id}
+                              onClick={() => setVisibility(o.id)}
+                              className={cn("rounded-lg py-2 text-sm shadow-ring", shownVisibility === o.id ? "bg-accent-900 text-accent ring-1 ring-accent" : "bg-white text-ink")}
+                            >
+                              {o.label}
+                            </button>
+                          ))}
+                        </div>
+                        <p className="mt-1.5 text-xs text-zinc-500">{AUDIENCE.find((o) => o.id === shownVisibility)!.desc}</p>
+                      </fieldset>
+                      <div className="label !mb-0">Only some people? (optional)</div>
+                      <ChipGroup
+                        label="Parents"
+                        options={[
+                          { id: "YES", label: "Parents" },
+                          { id: "NO", label: "Not parents" },
+                        ]}
+                        value={target.parents ? [target.parents] : []}
+                        onChange={(v) => {
+                          const next = v.find((x) => x !== target.parents) as "YES" | "NO" | undefined;
+                          setTarget((t) => ({ ...t, parents: next, kidAges: next === "YES" ? t.kidAges : undefined }));
+                        }}
+                      />
+                      {target.parents === "YES" && (
+                        <ChipGroup
+                          label="With kids aged (optional)"
+                          options={KID_AGES.map((k) => ({ id: k.id, label: k.label }))}
+                          value={target.kidAges ?? []}
+                          onChange={(v) => setTarget((t) => ({ ...t, kidAges: v }))}
+                        />
+                      )}
+                      <ChipGroup
+                        label="Age"
+                        options={AGE_RANGES.map((r) => ({ id: r.id, label: r.label }))}
+                        value={target.ageRanges ?? []}
+                        onChange={(v) => setTarget((t) => ({ ...t, ageRanges: v }))}
+                      />
+                      <ChipGroup
+                        label="Men or women"
+                        options={[
+                          { id: "FEMALE", label: "Women" },
+                          { id: "MALE", label: "Men" },
+                        ]}
+                        value={target.sexes ?? []}
+                        onChange={(v) => setTarget((t) => ({ ...t, sexes: v as BattleTarget["sexes"] }))}
+                      />
+                      <div>
+                        <label className="label" htmlFor="target-zips">
+                          ZIP codes
+                        </label>
+                        <input
+                          id="target-zips"
+                          className="input"
+                          inputMode="text"
+                          autoCapitalize="characters"
+                          autoCorrect="off"
+                          placeholder="e.g. 10001, 11211"
+                          maxLength={200}
+                          value={zipText}
+                          onChange={(e) => setZipText(e.target.value)}
+                        />
+                        {zipTargets.invalid.length > 0 ? (
+                          <p className="mt-1.5 text-xs text-b">Not a real ZIP code or prefix: {zipTargets.invalid.join(", ")}</p>
+                        ) : (
+                          <p className="mt-1.5 text-xs text-zinc-500">Separate with commas. A shorter code like 941 matches every ZIP that starts with it.</p>
+                        )}
+                      </div>
+                      <div className="flex items-center gap-4">
+                        <button type="button" className="step-next !mt-0" onClick={() => setOpenSec("closes")}>
+                          Next
+                        </button>
+                        {targetCount > 0 && (
+                          <button
+                            type="button"
+                            className="text-[13px] text-zinc-500 underline"
+                            onClick={() => {
+                              setTarget({});
+                              setZipText("");
+                            }}
+                          >
+                            Clear filters
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </Step>
+                  <Step id="closes" n={isAdmin ? 6 : 5} title="Voting closes in" value={deadlineLabel} open={openSec} setOpen={setOpenSec}>
+                    <ChipGroup
+                      label="Voting closes in"
+                      options={DEADLINE_PRESETS.map((d) => ({ id: String(d.hours), label: d.label }))}
+                      value={[String(deadline)]}
+                      onChange={(v) => {
+                        setDeadline(Number(v[0] ?? 24));
+                        setOpenSec(null);
+                      }}
+                      single
+                    />
+                  </Step>
                 </div>
-                <p className="mt-1.5 text-xs text-zinc-500">{AUDIENCE.find((o) => o.id === shownVisibility)!.desc}</p>
-              </fieldset>
-
-              <div className="flex items-center gap-3 rounded-lg bg-accent-900 px-3.5 py-3">
-                <div className="min-w-0 flex-1">
-                  <div className="text-sm text-accent-200">
-                    {openLoops > 0 ? `${tier.tier} priority · ${openLoops} open loop${openLoops > 1 ? "s" : ""} lowers your reach` : `${tier.tier} priority`}
-                  </div>
-                  <Bar value={tier.progress} className="mt-1.5" />
-                </div>
-                {tier.next && (
-                  <Link href="/vote" className="btn-ghost shrink-0 !px-2 !py-1 text-[13px]">
-                    Boost first
-                  </Link>
-                )}
-              </div>
-
+              )}
             </div>
             <div className="border-t border-ink/10 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] pt-3">
+              {openLoops > 0 && (
+                <p className="mb-2 text-center text-xs text-zinc-500">
+                  {openLoops} open loop{openLoops > 1 ? "s" : ""} lowers your reach ·{" "}
+                  <Link href="/you" className="underline">
+                    close them
+                  </Link>
+                </p>
+              )}
               <button className="btn-cta w-full py-3" disabled={busy || zipTargets.checking || zipTargets.invalid.length > 0} onClick={publish}>
                 {busy ? "Publishing…" : "Publish & share"}
               </button>
@@ -403,6 +466,40 @@ export function ComposeForm({
         </div>
       )}
     </div>
+  );
+}
+
+/** One step of "Change settings": a row with its current value; tap to open, the others close. */
+function Step({
+  id,
+  n,
+  title,
+  value,
+  open,
+  setOpen,
+  children,
+}: {
+  id: string;
+  n: number;
+  title: string;
+  value: string;
+  open: string | null;
+  setOpen: (v: string | null) => void;
+  children: React.ReactNode;
+}) {
+  const isOpen = open === id;
+  return (
+    <section className={cn("step", isOpen && "step-open")}>
+      <button type="button" className="flex w-full items-center gap-3 text-left" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? null : id)}>
+        <span className={cn("step-num", isOpen && "step-num-on")}>{n}</span>
+        <span className="min-w-0 flex-1">
+          <span className="block text-[15px] font-semibold text-ink">{title}</span>
+          {!isOpen && <span className="block truncate text-[13px] text-accent">{value}</span>}
+        </span>
+        <ChevronDown className={cn("size-4 shrink-0 text-zinc-500 transition-transform", isOpen && "rotate-180")} aria-hidden />
+      </button>
+      {isOpen && <div className="mt-3">{children}</div>}
+    </section>
   );
 }
 
