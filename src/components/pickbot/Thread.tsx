@@ -2,12 +2,13 @@
 /* eslint-disable @next/next/no-img-element */
 import Link from "next/link";
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
-import { Loader2, Lock, Sparkles, ThumbsDown, ThumbsUp } from "lucide-react";
+import { Loader2, Lock, ThumbsDown, ThumbsUp, Trash2 } from "lucide-react";
 import { api, toast } from "@/lib/client";
 import { cn, pct } from "@/lib/utils";
 import { CONFIDENCE_LABEL, partialField, type Answer, type AnswerKind } from "@/lib/pickbot";
 import type { ThreadView } from "@/server/services/pickbot";
 import { AskComposer } from "./AskComposer";
+import { BotBubble, ChatHeader, PickbotAvatar } from "./Chat";
 import { PushButton } from "@/components/app/PushButton";
 import { PREFER_NOT, cardOrder } from "@/lib/about";
 
@@ -131,19 +132,15 @@ export function PickbotThread({ initial }: { initial: ThreadView }) {
 
   return (
     <div className="space-y-3 pb-4">
-      <div className="flex items-center justify-between gap-2">
-        <Link href="/ask" className="text-[13px] text-accent">
-          ← Pickbot
-        </Link>
-        <span className="flex items-center gap-3 text-[12px] text-ink/50">
-          {v.answersLeft != null && (
-            <span>
-              {v.answersLeft} free answer{v.answersLeft === 1 ? "" : "s"} left today
-            </span>
-          )}
+      <ChatHeader
+        back="/ask"
+        sticky
+        status={v.answersLeft != null ? `Online · ${v.answersLeft} free answer${v.answersLeft === 1 ? "" : "s"} left today` : "Online"}
+        right={
           <button
             type="button"
-            className="text-ink/50 underline-offset-2 hover:underline"
+            aria-label="Delete this question"
+            className="flex size-9 items-center justify-center rounded-full text-ink/50 hover:text-ink"
             onClick={async () => {
               if (!confirm("Delete this question and Pickbot's answers? A crowd battle you posted stays up (it's anonymous).")) return;
               try {
@@ -154,10 +151,10 @@ export function PickbotThread({ initial }: { initial: ThreadView }) {
               }
             }}
           >
-            Delete
+            <Trash2 className="size-[18px]" />
           </button>
-        </span>
-      </div>
+        }
+      />
 
       {v.messages.map((m, i) => (
         <Fragment key={m.id}>
@@ -238,9 +235,7 @@ export function PickbotThread({ initial }: { initial: ThreadView }) {
       )}
 
       {(done || v.step.type === "off_topic") && v.thread.scope !== "off_topic" && (
-        <div className="pt-2">
-          <AskComposer threadId={v.thread.id} onSent={refresh} placeholder="Ask a follow-up…" />
-        </div>
+        <AskComposer threadId={v.thread.id} onSent={refresh} placeholder="Ask a follow-up…" dock="full" />
       )}
       <div ref={bottom} />
     </div>
@@ -248,14 +243,7 @@ export function PickbotThread({ initial }: { initial: ThreadView }) {
 }
 
 function Bot({ children, className }: { children: React.ReactNode; className?: string }) {
-  return (
-    <div className={cn("flex items-start gap-2", className)}>
-      <span className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full bg-violet text-white" aria-hidden>
-        <Sparkles className="size-4" />
-      </span>
-      <div className="rounded-[16px] rounded-tl-[4px] bg-white px-3.5 py-2.5 text-[15px] leading-snug text-ink shadow-soft">{children}</div>
-    </div>
-  );
+  return <BotBubble className={className}>{children}</BotBubble>;
 }
 
 function Me({ children }: { children: React.ReactNode }) {
@@ -432,10 +420,8 @@ function AnswerView({
   const conf = f("confidence") as keyof typeof CONFIDENCE_LABEL;
   return (
     <div className="flex items-start gap-2" data-testid="pickbot-answer">
-      <span className="mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-full bg-violet text-white" aria-hidden>
-        <Sparkles className="size-4" />
-      </span>
-      <div className="min-w-0 flex-1 space-y-3 rounded-[16px] rounded-tl-[4px] bg-white px-4 py-3.5 shadow-soft">
+      <PickbotAvatar className="mt-0.5" />
+      <div className="min-w-0 flex-1 space-y-3 rounded-[18px] rounded-tl-[4px] bg-white px-4 py-3.5 shadow-soft">
         <div className="flex items-center gap-2">
           <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide", kind === "tailored" ? "bg-green-soft text-green" : "bg-surface text-ink/60")}>
             {kind === "tailored" ? "Tailored" : "General"}

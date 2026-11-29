@@ -2,13 +2,21 @@
 /* eslint-disable @next/next/no-img-element */
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowUp, ImagePlus, Loader2, X } from "lucide-react";
+import { ArrowUp, Check, ImagePlus, Loader2, Users, X } from "lucide-react";
 import { api, toast, uploadImage } from "@/lib/client";
+import { cn } from "@/lib/utils";
 
-const EXAMPLES = ["Which dress for a winter wedding?", "Should I text him back?", "Rent this one or keep looking?", "Gift for my mom under $50"];
+const EXAMPLES = [
+  { emoji: "👗", q: "Which dress for a winter wedding?" },
+  { emoji: "💬", q: "Should I text him back?" },
+  { emoji: "🏠", q: "Rent this one or keep looking?" },
+  { emoji: "🎁", q: "Gift for my mom under $50" },
+];
 
 /**
  * The Pickbot text box: words, up to 4 photos. New question (no `threadId`) → opens the thread; follow-up → `onSent`.
+ * `dock` pins it to the bottom of the screen like a chat app's message bar: "tabs" sits above the tab bar (/ask),
+ * "full" at the very bottom (a thread, which hides the tab bar). Typing hides the tab bar, so focus drops it down.
  */
 export function AskComposer({
   threadId,
@@ -18,6 +26,7 @@ export function AskComposer({
   initialText = "",
   preset,
   focus = false,
+  dock,
 }: {
   threadId?: string;
   onSent?: () => void;
@@ -28,6 +37,7 @@ export function AskComposer({
   preset?: string;
   /** Open the keyboard right away (the deck card's "ask in your own words" slot). */
   focus?: boolean;
+  dock?: "tabs" | "full";
 }) {
   const router = useRouter();
   const [text, setText] = useState(initialText);
@@ -77,15 +87,26 @@ export function AskComposer({
   return (
     <div className="space-y-3">
       {examples && (
-        <div className="flex flex-wrap gap-2">
-          {EXAMPLES.map((ex) => (
-            <button key={ex} type="button" className="chip" onClick={() => setText(ex)}>
-              {ex}
-            </button>
-          ))}
+        <div className="space-y-2">
+          <p className="px-1 text-[12px] font-semibold text-ink/50">Try one</p>
+          <div className="flex flex-wrap gap-2">
+            {EXAMPLES.map((ex) => (
+              <button key={ex.q} type="button" className="chip" onClick={() => setText(ex.q)}>
+                <span aria-hidden>{ex.emoji}</span> {ex.q}
+              </button>
+            ))}
+          </div>
         </div>
       )}
-      <div className="card-ring rounded-[18px] bg-white p-2 shadow-soft">
+      <div
+        className={cn(
+          "space-y-2",
+          dock && "sticky z-20 -mx-4 border-t border-ink/10 bg-page/95 px-3 pb-2.5 pt-2.5 backdrop-blur md:bottom-0",
+          dock === "tabs" && "bottom-[calc(4rem+env(safe-area-inset-bottom))] focus-within:bottom-0",
+          dock === "full" && "bottom-0 pb-[max(0.625rem,env(safe-area-inset-bottom))]",
+        )}
+      >
+      <div className="card-ring rounded-[24px] bg-white p-1.5 shadow-soft">
         {(photos.length > 0 || uploading > 0) && (
           <div className="flex gap-2 p-1">
             {photos.map((p, i) => (
@@ -114,7 +135,7 @@ export function AskComposer({
                 send();
               }
             }}
-            rows={threadId ? 1 : initialText ? 3 : 2}
+            rows={initialText ? 3 : threadId || dock ? 1 : 2}
             autoFocus={!!initialText || focus}
             placeholder={placeholder}
             className="min-h-11 flex-1 resize-none bg-transparent px-2 py-2.5 text-[16px] text-ink outline-none placeholder:text-ink/40"
@@ -135,11 +156,17 @@ export function AskComposer({
         </div>
       </div>
       {!threadId && (
-        <label className="flex cursor-pointer items-center gap-2.5 px-1 text-[15px] font-medium text-ink">
-          <input type="checkbox" checked={crowd} onChange={(e) => setCrowd(e.target.checked)} className="size-5 shrink-0 accent-green" data-testid="pickbot-crowd-ask" />
-          Get answers from the crowd
-        </label>
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 px-1.5">
+          <label className={cn("inline-flex cursor-pointer items-center gap-1.5 rounded-full px-2.5 py-1 text-[13px] font-semibold transition", crowd ? "bg-green-soft text-green" : "bg-surface text-ink/60")}>
+            <input type="checkbox" checked={crowd} onChange={(e) => setCrowd(e.target.checked)} className="sr-only" data-testid="pickbot-crowd-ask" />
+            <Users className="size-4" aria-hidden />
+            Get answers from the crowd
+            {crowd && <Check className="size-3.5 stroke-[3]" aria-hidden />}
+          </label>
+          <span className="text-[12px] text-ink/50">{crowd ? "Anonymous · tap to turn off" : "Private · only you see it"}</span>
+        </div>
       )}
+      </div>
     </div>
   );
 }

@@ -716,6 +716,7 @@ test("Pickbot: every profile card first → answer → ask the crowd → better 
   await page.getByLabel("Ask a follow-up").press("Enter");
   await expect(page.getByTestId("pickbot-answer")).toHaveCount(3);
   await page.goto("/ask");
+  await page.getByRole("link", { name: /Your questions/ }).click();
   await expect(page.getByRole("heading", { name: "Your questions" })).toBeVisible();
 });
 
