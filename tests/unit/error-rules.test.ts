@@ -1,0 +1,52 @@
+import { describe, expect, it } from "vitest";
+import { alertReason, cleanMessage, fingerprint, isFlowCode, screenOf, shouldRecordServer, trendBadge } from "@/lib/error-rules";
+
+describe("error rules", () => {
+  it("records 5xx and validation, not flow answers", () => {
+    expect(shouldRecordServer(500, "INTERNAL")).toBe(true);
+    expect(shouldRecordServer(400, "VALIDATION")).toBe(true);
+    expect(shouldRecordServer(401, "SIGNUP_REQUIRED")).toBe(false);
+    expect(shouldRecordServer(429, "RATE_LIMITED")).toBe(false);
+    expect(isFlowCode("POST_REQUIRED")).toBe(true);
+    expect(isFlowCode("VALIDATION")).toBe(false);
+  });
+  it("cleans messages and keeps meaningful numbers", () => {
+    expect(cleanMessage("Number must be less than or equal to 3600000")).toBe("Number must be less than or equal to 3600000");
+    expect(cleanMessage("user a@b.com failed")).toBe("user <email> failed");
+    expect(cleanMessage("battle 6f1c2a3b-1111-2222-3333-444455556666 gone")).toBe("battle <id> gone");
+    expect(cleanMessage("tok abcdef1234567890xyz bad")).toBe("tok <id> bad");
+    expect(cleanMessage("")).toBe("(no message)");
+    expect(cleanMessage("x".repeat(500))).toHaveLength(300);
+  });
+  it("groups screens", () => {
+    expect(screenOf("/b/ijFLNZnv?x=1")).toBe("/b/[id]");
+    expect(screenOf("/vote")).toBe("/vote");
+    expect(screenOf("/api/battles/abc123/vote")).toBe("/api/battles/[id]/vote");
+    expect(screenOf("https://crowdpick.ai/u/bob")).toBe("/u/[id]");
+    expect(screenOf("/ask/questions")).toBe("/ask/questions");
+  });
+  it("fingerprints the same problem the same way", () => {
+    const a = fingerprint({ source: "server", kind: "api", code: "VALIDATION", message: "Bad x", path: "/b/aaa111" });
+    const b = fingerprint({ source: "server", kind: "api", code: "VALIDATION", message: "Bad  x", path: "/b/bbb222" });
+    const c = fingerprint({ source: "client", kind: "api", code: "VALIDATION", message: "Bad x", path: "/b/aaa111" });
+    expect(a).toBe(b);
+    expect(a).not.toBe(c);
+    expect(a).toMatch(/^[0-9a-f]{16}$/);
+  });
+  it("alerts on new, reopened and spikes, with a cooldown", () => {
+    const now = new Date("2026-11-30T12:00:00Z");
+    const recent = new Date("2026-11-30T11:30:00Z");
+    const old = new Date("2026-11-30T10:00:00Z");
+    expect(alertReason({ isNew: true, status: "NEW", lastAlertAt: null }, 1, now)).toBe("new");
+    expect(alertReason({ isNew: false, status: "FIXED", lastAlertAt: recent }, 1, now)).toBe("reopened");
+    expect(alertReason({ isNew: false, status: "NEW", lastAlertAt: old }, 5, now)).toBe("spike");
+    expect(alertReason({ isNew: false, status: "NEW", lastAlertAt: recent }, 9, now)).toBeNull();
+    expect(alertReason({ isNew: false, status: "NEW", lastAlertAt: old }, 4, now)).toBeNull();
+    expect(alertReason({ isNew: false, status: "IGNORE", lastAlertAt: null }, 50, now)).toBeNull();
+  });
+  it("badges trends", () => {
+    expect(trendBadge(2, 0)).toBe("normal");
+    expect(trendBadge(6, 2)).toBe("rising");
+    expect(trendBadge(30, 3)).toBe("spiking");
+  });
+});

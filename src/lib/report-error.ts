@@ -1,0 +1,28 @@
+"use client";
+/**
+ * Browser side of the Health tab (Alex, Nov 30 2026): crashes, unhandled promise errors, red error toasts and
+ * failed / slow requests go to POST /api/errors. Same problem once per 30s, at most 15 per page load. Never throws.
+ * Never send text people typed: messages are app strings or JS error text.
+ */
+import { isFlowCode } from "@/lib/error-rules";
+
+type Kind = "crash" | "promise" | "toast" | "fetch";
+const recent = new Map<string, number>();
+let sent = 0;
+const MAX_PER_LOAD = 15;
+
+export function reportError(kind: Kind, message: string, extra: { code?: string; status?: number; meta?: Record<string, unknown> } = {}) {
+  try {
+    if (typeof window === "undefined") return;
+    if (isFlowCode(extra.code)) return;
+    const key = `${kind}|${extra.code ?? ""}|${message}`;
+    const now = Date.now();
+    if ((recent.get(key) ?? 0) > now - 30_000) return;
+    recent.set(key, now);
+    if (++sent > MAX_PER_LOAD) return;
+    const body = JSON.stringify({ kind, message: String(message).slice(0, 1000), code: extra.code, status: extra.status, path: location.pathname, meta: extra.meta });
+    const blob = new Blob([body], { type: "application/json" });
+    if (navigator.sendBeacon?.("/api/errors", blob)) return;
+    fetch("/api/errors", { method: "POST", headers: { "content-type": "application/json" }, body, keepalive: true }).catch(() => {});
+  } catch {}
+}

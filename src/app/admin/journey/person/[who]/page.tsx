@@ -1,5 +1,7 @@
 import Link from "next/link";
 import { personJourney } from "@/server/services/signup-journeys";
+import { clarityWho } from "@/server/clarity-who";
+import { CLARITY_ID } from "@/lib/marketing";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Person journey" };
@@ -29,6 +31,11 @@ export default async function PersonJourneyPage({ params }: { params: Promise<{ 
     ["Asked Pickbot", j.guest ? "—" : `${j.asks.length} question${j.asks.length === 1 ? "" : "s"} · ${j.asks.reduce((t, a) => t + a.answers, 0)} answers`],
     ["Last seen", j.lastSeen ? nyTime(j.lastSeen) : "—"],
   ];
+  // Clarity replays: filter Recordings by custom tag `who` (guests: their device's hash; accounts: user id).
+  if (CLARITY_ID) {
+    const raw = decodeURIComponent(who);
+    facts.push(["Clarity tag who", j.guest ? clarityWho(null, raw) : raw]);
+  }
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2">

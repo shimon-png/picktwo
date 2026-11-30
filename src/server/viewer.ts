@@ -45,6 +45,11 @@ const BUILT_IN_ADMIN_HASHES = new Set([
   "03a2f7eafc5cce85cb859f0f44dbdd572f3658afb5d4fc463451203771c554b2",
 ]);
 
+/** The built-in admin hashes, for finding admin accounts in SQL (alerts). */
+export function builtInAdminHashes(): string[] {
+  return [...BUILT_IN_ADMIN_HASHES];
+}
+
 export function isBuiltInAdminEmail(email: string | null | undefined) {
   if (!email) return false;
   return BUILT_IN_ADMIN_HASHES.has(createHash("sha256").update(email.trim().toLowerCase()).digest("hex"));

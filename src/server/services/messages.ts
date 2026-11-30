@@ -4,6 +4,8 @@ import { blocks, conversations, directMessages, follows, users, type User } from
 import { AppError } from "../errors";
 import { assertCleanText } from "../moderation";
 import { track } from "../analytics";
+import { isAdmin } from "../viewer";
+import { sendPush } from "./push";
 import { notify } from "./notifications";
 import { DM_MAX_LENGTH, canType, dmState, pairKey, sendDeniedMessage, type DmState } from "./dm-rules";
 
@@ -92,6 +94,10 @@ export async function sendMessage(me: User, toHandle: string, rawBody: string): 
     return m;
   });
   track(requested ? "dm_requested" : "dm_sent", { length: body.length }, { userId: me.id });
+  // An admin gets a push for every message sent to them (Alex, Nov 30 2026). No message text in the push.
+  if (other && isAdmin(other)) {
+    await sendPush(other.id, { title: requested ? "New message request" : "New message", body: `From @${me.handle ?? "someone"}`, url: requested ? "/messages" : `/messages/${me.handle}`, tag: "admin-dm" }).catch(() => 0);
+  }
   return { message: { id: msg.id, mine: true, body: msg.body, createdAt: msg.createdAt.toISOString() }, requested };
 }
 

@@ -23,6 +23,8 @@ We use the X (Twitter) pixel to measure our ads on X. It tells X when someone vi
 
 We also use Vercel Web Analytics, our hosting provider's privacy-friendly visit counter. It counts page views without cookies and without identifying you.
 
+We use Microsoft Clarity to see how people use our pages, so we can fix confusing screens and bugs. It records taps, scrolling and page changes (heat maps and session replays) and sets its own cookies. Anything you type is hidden, and it never records Pickbot chats, direct messages, settings or admin pages. We don't send Clarity your name or email. Microsoft's privacy statement applies to its part: https://privacy.microsoft.com/privacystatement.
+
 ## Pickbot (AI answers)
 - When you ask Pickbot, we store your question, any photos you add and its answers in your account, private to you. We delete them after 12 months, and you can delete any question sooner, or all of them by deleting your account.
 - To answer, we send your question, photos and **ranges only** to our AI provider, Anthropic (Claude): your sex, age range, relationship status, region (not your ZIP), the six taste traits from your votes, and how groups of people voted on similar battles. Never your name, email, username or exact location. Anthropic doesn't train its models on this data.

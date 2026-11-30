@@ -6,6 +6,7 @@ import { closeDueBattles, sendReminders, decayPoints, dailyRollup } from "@/serv
 import { runDailyEmails, runHourlyEmails } from "@/server/services/lifecycle";
 import { deliverPickbotResults, purgeOldThreads } from "@/server/services/pickbot";
 import { runAutoSeed } from "@/server/services/auto-seed";
+import { sendHealthDigest } from "@/server/services/health";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
@@ -18,6 +19,7 @@ const JOBS: Record<string, () => Promise<unknown>> = {
   engagement: () => refreshEngagement(),
   tagging: () => tagUntagged(60),
   winback: () => sendWinbacks(),
+  "health-digest": () => sendHealthDigest(),
   // Vercel Pro: every hour. Closes battles on time and sends the time-based emails (docs/emails.md).
   hourly: async () => ({
     closed: await closeDueBattles(),
@@ -41,6 +43,7 @@ const JOBS: Record<string, () => Promise<unknown>> = {
     emails: await runDailyEmails(),
     zipIncome: await ensureZipIncome(),
     pickbotPurged: await purgeOldThreads(),
+    healthDigest: await sendHealthDigest().catch((e) => ({ error: String(e) })),
   }),
 };
 

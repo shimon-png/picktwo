@@ -2,6 +2,7 @@ import { desc, eq, sql } from "drizzle-orm";
 import { db } from "@/server/db";
 import { contactMessages, type ContactMessage } from "@/server/db/schema";
 import { sendEmail } from "@/server/email";
+import { alertAdmins } from "./admin-alerts";
 import { AppError } from "@/server/errors";
 import { appUrl } from "@/lib/utils";
 import { CONTACT_TOPICS } from "@/lib/validators";
@@ -34,6 +35,7 @@ export async function createContactMessage(input: {
     })
     .returning();
   await notifyAdmins(row).catch((e) => console.error("[contact] alert failed", e));
+  await alertAdmins({ kind: "contact", title: "New contact message", body: `${topicLabel(row.topic)} · from ${row.name || "someone"}`, path: "/admin/messages" });
   return row;
 }
 

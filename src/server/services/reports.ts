@@ -2,6 +2,7 @@ import { and, eq, inArray, sql } from "drizzle-orm";
 import { db } from "../db";
 import { battles, options, reports, users, votes } from "../db/schema";
 import { getConfig } from "./config";
+import { alertAdmins as pushAdmins } from "./admin-alerts";
 import { isSevere, shouldAutoHide, SYSTEM_REASONS, REASON_LABELS, type ReportReason } from "./safety";
 import { sendEmail } from "../email";
 import { appUrl } from "@/lib/utils";
@@ -22,6 +23,14 @@ export async function submitReport(input: ReportInput, reporterId: string | null
     if (dupe) return { hidden: false };
   }
   await db.insert(reports).values({ ...input, details: input.details || null, reporterId });
+  // Push every new report to the admins; child-safety reports also email (Alex, Nov 30 2026).
+  await pushAdmins({
+    kind: "report",
+    title: input.reason === "minor_safety" ? "URGENT: child-safety report" : "New report",
+    body: `${input.targetType.toLowerCase()} flagged: ${REASON_LABELS[input.reason] ?? input.reason}`,
+    path: "/admin/reports",
+    email: input.reason === "minor_safety",
+  });
   let hidden = false;
   if (input.targetType === "BATTLE") {
     const [b] = await db
