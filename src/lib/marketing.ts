@@ -10,7 +10,8 @@ export const X_SIGNUP_EVENT_ID = process.env.NEXT_PUBLIC_X_SIGNUP_EVENT_ID ?? "t
 export const SIGNUP_CONVERSION_COOKIE = "cp_conv_signup";
 
 /**
- * Microsoft Clarity (heat maps, session replays, rage/dead clicks; Alex Nov 30 2026). Off until
- * NEXT_PUBLIC_CLARITY_ID is set to the project id from clarity.microsoft.com (Settings → Overview).
+ * Microsoft Clarity (heat maps, session replays, rage/dead clicks; Alex Nov 30 2026). Project "crowdpick.ai"
+ * (clarity.microsoft.com, Settings → Overview). The id is public (it ships in the page anyway); override with
+ * NEXT_PUBLIC_CLARITY_ID, or set it to "" to turn Clarity off.
  */
-export const CLARITY_ID = (process.env.NEXT_PUBLIC_CLARITY_ID ?? "").trim();
+export const CLARITY_ID = (process.env.NEXT_PUBLIC_CLARITY_ID ?? "zlw47ykss4").trim();
