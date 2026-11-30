@@ -1,4 +1,5 @@
 "use client";
+import { reportError } from "@/lib/report-error";
 
 export class ApiError extends Error {
   constructor(public code: string, message: string, public status: number) {
@@ -7,11 +8,22 @@ export class ApiError extends Error {
 }
 
 export async function api<T = unknown>(path: string, opts: { method?: string; body?: unknown; form?: FormData } = {}): Promise<T> {
-  const res = await fetch(path, {
-    method: opts.method ?? (opts.body || opts.form ? "POST" : "GET"),
-    headers: opts.body ? { "Content-Type": "application/json" } : undefined,
-    body: opts.form ?? (opts.body ? JSON.stringify(opts.body) : undefined),
-  });
+  const method = opts.method ?? (opts.body || opts.form ? "POST" : "GET");
+  const started = Date.now();
+  let res: Response;
+  try {
+    res = await fetch(path, {
+      method,
+      headers: opts.body ? { "Content-Type": "application/json" } : undefined,
+      body: opts.form ?? (opts.body ? JSON.stringify(opts.body) : undefined),
+    });
+  } catch (e) {
+    // Health tab: the request never reached us (offline, timeout, blocked).
+    if (typeof navigator === "undefined" || navigator.onLine !== false) reportError("fetch", `Network error: ${method} ${apiRoute(path)}`, { code: "NETWORK" });
+    throw e;
+  }
+  const ms = Date.now() - started;
+  if (ms > 8000) reportError("fetch", `Slow request (over 8s): ${method} ${apiRoute(path)}`, { code: "SLOW", meta: { ms } });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new ApiError(data?.error?.code ?? "ERROR", data?.error?.message ?? "Something went wrong", res.status);
   return data as T;
@@ -20,7 +32,14 @@ export async function api<T = unknown>(path: string, opts: { method?: string; bo
 // --- tiny event bus for toasts + priority balance updates ---
 export type Toast = { id: number; text: string; tone?: "default" | "pp" | "error" | "ok" };
 
+/** An API path without query and with ids collapsed, for grouping errors. */
+function apiRoute(path: string) {
+  return path.split("?")[0].replace(/\/[A-Za-z0-9_-]*\d[A-Za-z0-9_-]{4,}/g, "/[id]").slice(0, 100);
+}
+
 export function toast(text: string, tone: Toast["tone"] = "default") {
+  // Health tab: every red error toast people see (app strings only).
+  if (tone === "error") reportError("toast", text);
   window.dispatchEvent(new CustomEvent("pt:toast", { detail: { id: Date.now() + Math.random(), text, tone } }));
 }
 

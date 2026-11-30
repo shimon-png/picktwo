@@ -665,3 +665,40 @@ export type Option = typeof options.$inferSelect;
 export type Vote = typeof votes.$inferSelect;
 export type Outcome = typeof outcomes.$inferSelect;
 export type ContactMessage = typeof contactMessages.$inferSelect;
+
+// Health tab (Alex, Nov 30 2026): every captured error (server API failures, client crashes, error toasts, failed
+// requests). Never free text someone typed: messages are our own strings or JS error text, cut to 300 characters.
+export const appErrors = pgTable(
+  "app_error",
+  {
+    id: id(),
+    createdAt: now("created_at"),
+    source: text("source").notNull(), // server | client
+    kind: text("kind").notNull(), // api | crash | promise | toast | fetch
+    code: text("code"),
+    status: integer("status"),
+    message: text("message").notNull(),
+    path: text("path"),
+    fingerprint: text("fingerprint").notNull(),
+    userId: text("user_id"),
+    deviceId: text("device_id"),
+    release: text("release"),
+    meta: jsonb("meta").$type<Record<string, unknown>>().notNull().default({}),
+  },
+  (t) => [index("app_error_created").on(t.createdAt), index("app_error_fp_created").on(t.fingerprint, t.createdAt)],
+);
+
+// One row per distinct problem (fingerprint): status set by admins, alert bookkeeping.
+export const errorIssues = pgTable("error_issue", {
+  fingerprint: text("fingerprint").primaryKey(),
+  title: text("title").notNull(),
+  source: text("source").notNull(),
+  kind: text("kind").notNull(),
+  path: text("path"),
+  status: text("status").notNull().default("NEW"), // NEW | LOOKING | FIXED | IGNORE
+  count: integer("count").notNull().default(0),
+  firstSeen: now("first_seen"),
+  lastSeen: now("last_seen"),
+  fixedAt: ts("fixed_at"),
+  lastAlertAt: ts("last_alert_at"),
+});

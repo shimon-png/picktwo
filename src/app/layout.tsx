@@ -19,6 +19,7 @@ import { countOpenLoops } from "@/server/services/points";
 import { getEconomy } from "@/server/services/config";
 import { showAskTab } from "@/server/services/pickbot";
 import { ServiceWorker } from "@/components/app/ServiceWorker";
+import { ErrorCapture } from "@/components/app/ErrorCapture";
 import { Nav, ChromeOnly, ContentShell, HeaderLogo, YouButton } from "@/components/layout/Nav";
 import { PriorityPill } from "@/components/priority/PriorityPill";
 import { Toaster } from "@/components/ui/Toaster";
@@ -65,6 +66,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <ThemePreview />
         <Telemetry />
         <ServiceWorker />
+        <ErrorCapture />
         <a href="#main" className="sr-only focus:not-sr-only focus:absolute focus:left-2 focus:top-2 focus:z-50 focus:rounded focus:bg-white focus:p-2">
           Skip to content
         </a>

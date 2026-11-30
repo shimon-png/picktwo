@@ -14,7 +14,7 @@ function keyBytes(b64: string) {
  * "Notify me when the results are in" (web push). Hidden when push isn't set up or the browser can't do it (on
  * iPhone, Safari only allows push for sites added to the home screen).
  */
-export function PushButton({ label = "Notify me when the results are in" }: { label?: string }) {
+export function PushButton({ label = "Notify me when the results are in", onText = "You’ll get a notification when the results are in." }: { label?: string; onText?: string }) {
   const [state, setState] = useState<"hidden" | "ready" | "on">("hidden");
   useEffect(() => {
     if (!KEY) return;
@@ -28,7 +28,7 @@ export function PushButton({ label = "Notify me when the results are in" }: { la
   if (state === "on")
     return (
       <p className="flex items-center gap-1.5 text-[13px] text-ink/60">
-        <Check className="size-4 text-green" /> You’ll get a notification when the results are in.
+        <Check className="size-4 text-green" /> {onText}
       </p>
     );
   return (
