@@ -2,35 +2,15 @@ import Link from "next/link";
 import { ARM_LABELS } from "@/server/services/gate-test-rules";
 import { TOPICS_ARM_LABELS } from "@/server/services/topics-test-rules";
 import { Rows, gateRow, nyTime, pct, pctN, perVisitor, verdict, barVerdict, type TabProps } from "../ui";
-import { TestCard, loadTests } from "../tests";
+import { PostGateDetails, TestCard, loadTests } from "../tests";
 
 /** Every test on the same card, live ones first; the old per-test tables sit behind "Show details". */
 export async function ExperimentsTab({ days, view }: TabProps) {
   const { gt, ab, pb, pk, wb, tp, pg, summaries } = await loadTests(view, days);
   const order = [...summaries].sort((a, b) => Number(b.live) - Number(a.live));
   const pv = (p: number | null) => (p == null ? "no p yet" : p < 0.05 ? `real difference (p = ${p.toFixed(3)})` : `could be chance (p = ${p.toFixed(2)})`);
-  const pgRow = (label: string, f: (a: typeof pg.control) => string, p?: number | null) => [label, f(pg.control), f(pg.post), p === undefined ? "" : pv(p)];
-  const share = (n: number, d: number) => (d ? `${Math.round((100 * n) / d)}%` : "\u2014");
   const details: Record<string, React.ReactNode> = {
-    "post-gate": (
-      <>
-        <p className="text-xs text-zinc-500">
-          {`Groups are saved per person (account, else browser; a guest keeps their group when they sign up). Wall group: after ${pg.after} votes, a pop-up they can't close \u2192 /post/quick; votes are refused until they post (Pickbot's quick battles never are). Past posters are exempt. ${pg.pct}% go to the wall (postGateTestPct in Config; 0 stops it, postGateAfter sets the vote count). Whole test, not the page window.`}
-        </p>
-        <Rows
-          head={["Metric", "As is", "Post to keep voting", "p"]}
-          rows={[
-            pgRow("People", (a) => String(a.people)),
-            pgRow("Posted a question", (a) => share(a.postedEver, a.people), pg.pPosted),
-            pgRow("Saw the wall", (a) => share(a.reachedWall, a.people)),
-            pgRow("Posted from the wall", (a) => share(a.postedAfter, a.reachedWall)),
-            pgRow("Votes per person", (a) => (a.people ? (a.votes / a.people).toFixed(2) : "\u2014"), pg.pVotes),
-            pgRow("Came back another day", (a) => share(a.returned, a.people), pg.pReturned),
-            pgRow("Signed up", (a) => share(a.signedUp, a.people), pg.pSignedUp),
-          ]}
-        />
-      </>
-    ),
+    "post-gate": <PostGateDetails pg={pg} />,
     topics: (
       <>
         <p className="text-xs text-zinc-500">

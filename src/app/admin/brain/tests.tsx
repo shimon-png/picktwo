@@ -66,26 +66,7 @@ const two = (v: number) => v.toFixed(2);
 
 function summarize({ gt, ab, pb, pk, wb, tp, pg }: Loaded): TestSummary[] {
   const out: TestSummary[] = [];
-  // "Post a question to keep voting" (Shimon, Nov 30): decided on the share of people who post a question.
-  const pOn = pg.pct > 0 && !!pg.startedAt;
-  const rate = (a: { people: number; postedEver: number }) => (a.people ? a.postedEver / a.people : null);
-  const pgArms: TestArm[] = [
-    { label: "As is", people: pg.control.people, value: rate(pg.control) },
-    { label: `Post to keep voting (after ${pg.after})`, people: pg.post.people, value: rate(pg.post) },
-  ];
-  out.push({
-    id: "post-gate",
-    name: "Post a question to keep voting",
-    about: `Does asking people to post a question get us more questions without losing voters? Half of everyone (accounts and signed-out browsers) works as before. The other half get a pop-up they can\u2019t close after their ${pg.after}nd vote: \u201cPost a question to continue voting\u201d. It leads to a very simple form (a question and two answers; guests post anonymously, no account needed) and no more votes go through until they post. Anyone who has posted before is never stopped. We decide on how many people post a question, and watch votes per person, coming back and sign-ups for the cost.`,
-    who: `Everyone except admins; ${pg.pct}% to the wall${pg.startedAt ? `, since ${pg.startedAt.slice(0, 16)}` : ""}`,
-    metric: "posted a question",
-    fmt: pct1,
-    arms: pgArms,
-    lift: lift(pgArms[0].value, pgArms[1].value),
-    p: pg.pPosted,
-    badge: testBadge({ on: pOn, arms: pgArms, p: pg.pPosted }),
-    live: pOn,
-  });
+  out.push(postGateSummary(pg));
   // Topics test (50/50 on new browsers, deck_topics_v1). Decided on sign-up rate (Alex's hypothesis); votes per
   // visitor and return are in the details and on /admin/topics.
   const tOn = tp.pct > 0 && !!tp.startedAt;
@@ -243,7 +224,7 @@ export function Badge({ b }: { b: TestBadge }) {
 }
 
 /** The standard experiment card. `children` = the full detail, behind "Show details". */
-export function TestCard({ t, children }: { t: TestSummary; children?: React.ReactNode }) {
+export function TestCard({ t, children, open = false }: { t: TestSummary; children?: React.ReactNode; open?: boolean }) {
   const lead = Math.max(...t.arms.map((a) => a.value ?? 0), 0);
   return (
     <section id={`test-${t.id}`} className="card scroll-mt-16 space-y-3 p-4">
@@ -276,7 +257,7 @@ export function TestCard({ t, children }: { t: TestSummary; children?: React.Rea
         </div>
       )}
       {children && (
-        <details className="group">
+        <details className="group" open={open}>
           <summary className="cursor-pointer list-none text-sm text-accent">
             <span className="group-open:hidden">Show details ›</span>
             <span className="hidden group-open:inline">Hide details</span>
@@ -315,5 +296,87 @@ export function LiveTests({ tests, href }: { tests: TestSummary[]; href: (id: st
         ))}
       </ul>
     </section>
+  );
+}
+
+/** "Post a question to keep voting" (Shimon, Nov 30): decided on the share of people who post a question. */
+export function postGateSummary(pg: Loaded["pg"]): TestSummary {
+  // "Post a question to keep voting" (Shimon, Nov 30): decided on the share of people who post a question.
+  const pOn = pg.pct > 0 && !!pg.startedAt;
+  const rate = (a: { people: number; postedEver: number }) => (a.people ? a.postedEver / a.people : null);
+  const pgArms: TestArm[] = [
+    { label: "As is", people: pg.control.people, value: rate(pg.control) },
+    { label: `Post to keep voting (after ${pg.after})`, people: pg.post.people, value: rate(pg.post) },
+  ];
+  return {
+    id: "post-gate",
+    name: "Post a question to keep voting",
+    about: `Does asking people to post a question get us more questions without losing voters? Half of everyone (accounts and signed-out browsers) works as before. The other half get a pop-up they can\u2019t close after their ${pg.after}nd vote: \u201cPost a question to continue voting\u201d. It leads to a very simple form (a question and two answers; guests post anonymously, no account needed) and no more votes go through until they post. Anyone who has posted before is never stopped. We decide on how many people post a question, and watch votes per person, coming back and sign-ups for the cost.`,
+    who: `Everyone except admins; ${pg.pct}% to the wall${pg.startedAt ? `, since ${pg.startedAt.slice(0, 16)}` : ""}`,
+    metric: "posted a question",
+    fmt: pct1,
+    arms: pgArms,
+    lift: lift(pgArms[0].value, pgArms[1].value),
+    p: pg.pPosted,
+    badge: testBadge({ on: pOn, arms: pgArms, p: pg.pPosted }),
+    live: pOn,
+  };
+}
+
+/** The per-metric table for the post-gate test (Experiments tab and the top of the Brain). */
+export function PostGateDetails({ pg }: { pg: Loaded["pg"] }) {
+  const pv = (p: number | null) => (p == null ? "no p yet" : p < 0.05 ? `real difference (p = ${p.toFixed(3)})` : `could be chance (p = ${p.toFixed(2)})`);
+  const share = (n: number, d: number) => (d ? `${Math.round((100 * n) / d)}%` : "\u2014");
+  const row = (label: string, f: (a: typeof pg.control) => string, p?: number | null) => [label, f(pg.control), f(pg.post), p === undefined ? "" : pv(p)];
+  const rows = [
+    row("People", (a) => a.people.toLocaleString()),
+    row("Posted a question", (a) => share(a.postedEver, a.people), pg.pPosted),
+    row("Saw the wall", (a) => share(a.reachedWall, a.people)),
+    row("Posted from the wall (of those who saw it)", (a) => share(a.postedAfter, a.reachedWall)),
+    row("Votes per person", (a) => (a.people ? (a.votes / a.people).toFixed(2) : "\u2014"), pg.pVotes),
+    row("Came back another day", (a) => share(a.returned, a.people), pg.pReturned),
+    row("Signed up", (a) => share(a.signedUp, a.people), pg.pSignedUp),
+  ];
+  return (
+    <>
+      <p className="text-xs text-zinc-500">
+        {`Groups are saved per person (account, else browser; a guest keeps their group when they sign up). Wall group: after ${pg.after} votes, a pop-up they can't close \u2192 /post/quick; votes are refused until they post (Pickbot's quick battles never are). Past posters are exempt. ${pg.pct}% go to the wall (postGateTestPct in Config; 0 stops it, postGateAfter sets the vote count). Whole test, not the page window.`}
+      </p>
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="text-left text-xs text-zinc-500">
+              {["Metric", "As is", "Post to keep voting", "p"].map((h) => (
+                <th key={h} className="py-1 pr-3 font-normal">{h}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r[0]} className="border-t border-ink/10">
+                {r.map((c, i) => (
+                  <td key={i} className={`py-1.5 pr-3 ${i === 0 ? "" : "tabular-nums"} ${i === 3 ? "text-xs text-zinc-500" : ""}`}>{c}</td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </>
+  );
+}
+
+/** Top of the Brain (Shimon, Nov 30): the post-to-keep-voting dashboard, details open. */
+export async function PostGateTop() {
+  const { postGateResults } = await import("@/server/services/post-gate");
+  const pg = await postGateResults();
+  const t = postGateSummary(pg);
+  return (
+    <div className="space-y-1">
+      <p className="text-xs font-medium uppercase tracking-wide text-zinc-500">Experiment in focus</p>
+      <TestCard t={t} open>
+        <PostGateDetails pg={pg} />
+      </TestCard>
+    </div>
   );
 }
