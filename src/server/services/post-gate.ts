@@ -38,10 +38,13 @@ async function saved(unit: string): Promise<PostGateArm | null> {
 export async function postGateArm(v: Viewer): Promise<PostGateArm> {
   const unit = v.user?.id ?? v.deviceId;
   if (!unit || (v.user && isAdmin(v.user))) return "control";
+  const { postGateTestPct } = await getEconomy();
+  // Rolled out (Shimon, Nov 30: the wall won on posts, 17% vs 0%, p = 0.036): at 100% everyone gets it, saved
+  // "as is" groups included. 0 turns it off for everyone. Under e2e the "postgate" marker below still decides.
+  if (postGateTestPct >= 100 && process.env.E2E_RELAX_RATE_LIMITS !== "true") return "post";
+  if (postGateTestPct <= 0) return "control";
   const have = await saved(unit);
   if (have) return have;
-  const { postGateTestPct } = await getEconomy();
-  if (postGateTestPct <= 0) return "control";
   // A guest who signs up keeps the group their browser had.
   let arm: PostGateArm | null = null;
   if (v.user) {

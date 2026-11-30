@@ -242,7 +242,7 @@ export const ECONOMY_DEFAULTS = {
    * "Post a question to keep voting" A/B test (services/post-gate.ts): share of people (accounts and guest browsers)
    * who must post a question after `postGateAfter` votes before voting on. 0 = off. People who ever posted are exempt.
    */
-  postGateTestPct: 50,
+  postGateTestPct: 100,
   postGateAfter: 2,
   /** Group B: the closable sign-up dialog shows again every this many votes after the free ones. */
   softGateEvery: 5,
