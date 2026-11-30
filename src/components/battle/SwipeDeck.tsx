@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { handlePostRequired, openPostGate } from "@/components/battle/PostGate";
 import { ExpertBadge } from "@/components/ui/ExpertBadge";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ApiError, api, setPP, toast } from "@/lib/client";
@@ -63,7 +64,7 @@ function writeJson(key: string, v: unknown) {
 type Side = "A" | "B";
 type PickMethod = "tap" | "swipe" | "key";
 const other = (s: Side): Side => (s === "A" ? "B" : "A");
-type VoteRes = { results: { a: number; b: number; total: number }; points: number; ppBalance: number | null; guestVotesLeft?: number | null; softGate?: boolean; gatePrompt?: boolean; about?: AboutCardPayload | null; likeYou?: LikeYou | null; taste?: TasteMilestone | null; mind?: ({ kind: "ask" } | ({ kind: "nudge" } & MindNudge)) | null };
+type VoteRes = { postGate?: boolean; results: { a: number; b: number; total: number }; points: number; ppBalance: number | null; guestVotesLeft?: number | null; softGate?: boolean; gatePrompt?: boolean; about?: AboutCardPayload | null; likeYou?: LikeYou | null; taste?: TasteMilestone | null; mind?: ({ kind: "ask" } | ({ kind: "nudge" } & MindNudge)) | null };
 
 /**
  * Two ways to pick (Alex, Nov 21 2026): tap the photo you want, or swipe away the one you don't.
@@ -365,6 +366,8 @@ export function SwipeDeck({
       if (r.ppBalance != null) setPp(r.ppBalance);
       setSession((s) => ({ votes: s.votes + (prev ? 0 : 1), points: s.points + r.points }));
       if (!prev) bump(withVote);
+      // Post-to-keep-voting test: the wall comes up once this result has shown.
+      if (r.postGate) openPostGate(RESULT_MS);
       if (r.points > 0) toast(`+${r.points} for voting`, "pp");
       return true;
     } catch (e) {
@@ -374,6 +377,11 @@ export function SwipeDeck({
         return false;
       }
       unmarkDone(card.id);
+      if (handlePostRequired(e)) {
+        setVoted(null);
+        setResult(null);
+        return false;
+      }
       if (e instanceof ApiError && e.code === "SIGNUP_REQUIRED") {
         setVoted(null);
         setResult(null);

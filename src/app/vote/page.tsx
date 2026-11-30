@@ -9,6 +9,8 @@ import { getEconomy } from "@/server/services/config";
 import { guestVotesLeft } from "@/server/services/votes";
 import { softGateFor } from "@/server/services/gate-test";
 import { profileProgressFor } from "@/server/services/profile-progress";
+import { mustPost } from "@/server/services/post-gate";
+import { OpenPostGate } from "@/components/battle/PostGate";
 import { pickbotPromoFor } from "@/server/services/pickbot";
 import { askingFor } from "@/server/services/asking";
 import { SwipeDeck } from "@/components/battle/SwipeDeck";
@@ -25,7 +27,7 @@ export default async function VotePage({ searchParams }: { searchParams: Promise
   const arm = await topicsArm(viewer);
   const sp = await searchParams;
   const topic = arm === "topics" ? deckTopic(sp.topic ?? (await cookies()).get(TOPIC_COOKIE)?.value) : MIX;
-  const [{ items, counts }, economy, guestLeft, softGate, progress, promo, asking] = await Promise.all([
+  const [{ items, counts }, economy, guestLeft, softGate, progress, promo, asking, postFirst] = await Promise.all([
     getDeck(viewer, { limit: 20, topic }),
     getEconomy(),
     guestVotesLeft(viewer),
@@ -33,6 +35,7 @@ export default async function VotePage({ searchParams }: { searchParams: Promise
     profileProgressFor(viewer),
     pickbotPromoFor(viewer.user),
     askingFor(viewer).catch(() => null),
+    mustPost(viewer),
   ]);
   return (
     <>
@@ -64,6 +67,7 @@ export default async function VotePage({ searchParams }: { searchParams: Promise
       }
       />
       <Tutorial signedIn={!!viewer.user} accountSeen={!!viewer.user?.tourSeenAt} />
+      {postFirst && <OpenPostGate />}
     </>
   );
 }

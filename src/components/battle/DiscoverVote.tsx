@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { handlePostRequired, openPostGate } from "@/components/battle/PostGate";
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Check, X } from "lucide-react";
@@ -47,12 +48,14 @@ export function DiscoverVote({ initial, source }: { initial: V; source: "discove
       toast(r.points > 0 ? `Vote counted · +${r.points} ⚡` : "Vote counted", r.points > 0 ? "pp" : "ok");
       setPP(r.ppBalance);
       // Group B of the sign-up gate test: show the closable dialog; closing it goes back as usual.
+      if ((r as { postGate?: boolean }).postGate) openPostGate(700);
       if (r.gatePrompt) {
         setSoftGate(true);
         setGate(true);
       } else setTimeout(back, 650);
     } catch (e) {
       setPicked(null);
+      if (handlePostRequired(e)) return;
       if (e instanceof ApiError && e.code === "SIGNUP_REQUIRED") setGate(true);
       else toast((e as Error).message, "error");
     } finally {

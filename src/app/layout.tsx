@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { PostGateWall } from "@/components/battle/PostGate";
 import Link from "next/link";
 import "@fontsource-variable/inter";
 import "@fontsource/instrument-serif/400.css";
@@ -94,6 +95,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         </ContentShell>
         <Nav ask={ask} />
         <Toaster />
+        <PostGateWall />
         <XPixel />
         <Analytics />
       </body>

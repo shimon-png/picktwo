@@ -13,6 +13,7 @@ import { profileBarStats } from "@/server/services/profile-progress";
 import { pickbotStats } from "@/server/services/pickbot-stats";
 import { winbackStats } from "@/server/services/winback";
 import { topicsTestResults } from "@/server/services/topics-test";
+import { postGateResults } from "@/server/services/post-gate";
 import { TOPICS_ARM_LABELS } from "@/server/services/topics-test-rules";
 import { testBadge, type TestArm, type TestBadge } from "@/server/services/brain-top-rules";
 import type { BrainView } from "@/server/services/brain";
@@ -36,15 +37,16 @@ export type TestSummary = {
 };
 
 export async function loadTests(view: BrainView, days: number) {
-  const [gt, ab, pb, pk, wb, tp] = await Promise.all([
+  const [gt, ab, pb, pk, wb, tp, pg] = await Promise.all([
     gateTestResults(days),
     aboutStats(view, days),
     profileBarStats(view, days),
     pickbotStats(view, days),
     winbackStats(),
     topicsTestResults(),
+    postGateResults(),
   ]);
-  return { gt, ab, pb, pk, wb, tp, summaries: summarize({ gt, ab, pb, pk, wb, tp }) };
+  return { gt, ab, pb, pk, wb, tp, pg, summaries: summarize({ gt, ab, pb, pk, wb, tp, pg }) };
 }
 
 type Loaded = {
@@ -54,6 +56,7 @@ type Loaded = {
   pk: Awaited<ReturnType<typeof pickbotStats>>;
   wb: Awaited<ReturnType<typeof winbackStats>>;
   tp: Awaited<ReturnType<typeof topicsTestResults>>;
+  pg: Awaited<ReturnType<typeof postGateResults>>;
 };
 
 const per = (a: { visitors: number; votes: number }) => (a.visitors ? a.votes / a.visitors : null);
@@ -61,8 +64,28 @@ const lift = (base: number | null, test: number | null) => (base == null || test
 const pct1 = (v: number) => `${(100 * v).toFixed(1)}%`;
 const two = (v: number) => v.toFixed(2);
 
-function summarize({ gt, ab, pb, pk, wb, tp }: Loaded): TestSummary[] {
+function summarize({ gt, ab, pb, pk, wb, tp, pg }: Loaded): TestSummary[] {
   const out: TestSummary[] = [];
+  // "Post a question to keep voting" (Shimon, Nov 30): decided on the share of people who post a question.
+  const pOn = pg.pct > 0 && !!pg.startedAt;
+  const rate = (a: { people: number; postedEver: number }) => (a.people ? a.postedEver / a.people : null);
+  const pgArms: TestArm[] = [
+    { label: "As is", people: pg.control.people, value: rate(pg.control) },
+    { label: `Post to keep voting (after ${pg.after})`, people: pg.post.people, value: rate(pg.post) },
+  ];
+  out.push({
+    id: "post-gate",
+    name: "Post a question to keep voting",
+    about: `Does asking people to post a question get us more questions without losing voters? Half of everyone (accounts and signed-out browsers) works as before. The other half get a pop-up they can\u2019t close after their ${pg.after}nd vote: \u201cPost a question to continue voting\u201d. It leads to a very simple form (a question and two answers; guests post anonymously, no account needed) and no more votes go through until they post. Anyone who has posted before is never stopped. We decide on how many people post a question, and watch votes per person, coming back and sign-ups for the cost.`,
+    who: `Everyone except admins; ${pg.pct}% to the wall${pg.startedAt ? `, since ${pg.startedAt.slice(0, 16)}` : ""}`,
+    metric: "posted a question",
+    fmt: pct1,
+    arms: pgArms,
+    lift: lift(pgArms[0].value, pgArms[1].value),
+    p: pg.pPosted,
+    badge: testBadge({ on: pOn, arms: pgArms, p: pg.pPosted }),
+    live: pOn,
+  });
   // Topics test (50/50 on new browsers, deck_topics_v1). Decided on sign-up rate (Alex's hypothesis); votes per
   // visitor and return are in the details and on /admin/topics.
   const tOn = tp.pct > 0 && !!tp.startedAt;

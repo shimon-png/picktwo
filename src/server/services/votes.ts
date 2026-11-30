@@ -5,6 +5,7 @@ import { AppError } from "../errors";
 import { assertCleanText } from "../moderation";
 import { awardPoints, votePointsToday } from "./points";
 import { gateArm } from "./gate-test";
+import { postGateCheck, postRequiredError } from "./post-gate";
 import { aboutAfterVote, likeYouFor, moveDeviceAnswers } from "./about";
 import { tasteProfileFor, voteTotal } from "./taste-profile";
 import { mindAfterVote } from "./mind";
@@ -65,8 +66,15 @@ async function castVoteOnce(slug: string, viewer: VoteViewer, input: VoteInput) 
   if (viewer.user?.id === b.authorId) throw new AppError("FORBIDDEN", "You can't vote on your own battle");
   if (!viewer.user && !viewer.deviceId) throw new AppError("VALIDATION", "Please enable cookies to vote");
   if (input.reason) assertCleanText(input.reason);
+  // A guest can't vote on a question they posted (through their hidden guest account).
+  if (!viewer.user && viewer.deviceId) {
+    const [own] = await db.select({ id: users.id }).from(users).where(and(eq(users.id, b.authorId), eq(users.guestDeviceId, viewer.deviceId)));
+    if (own) throw new AppError("FORBIDDEN", "You can't vote on your own battle");
+  }
 
   const economy = await getEconomy();
+  // "Post a question to keep voting" test (services/post-gate.ts): checked before a new vote, enforced below.
+  const postGate = await postGateCheck(viewer, input.source);
   const user = viewer.user;
   // Sign-up gate A/B test: group A hits the wall after the free votes, group B gets a closable dialog.
   const arm: GateArm | null = user ? null : await gateArm(viewer.deviceId);
@@ -113,6 +121,7 @@ async function castVoteOnce(slug: string, viewer: VoteViewer, input: VoteInput) 
       }
     } else {
       isNew = true;
+      if (!postGate.allow) throw postRequiredError();
       // Signed-out visitors get a few free votes, then must sign up (the client shows the gate first).
       if (!user) {
         const used = await guestVotesUsed(viewer.deviceId!, tx);
@@ -239,12 +248,14 @@ async function castVoteOnce(slug: string, viewer: VoteViewer, input: VoteInput) 
     );
   // About-you card next in the Vote deck (only the deck shows them; never together with the sign-up prompt).
   // Deck extras after a new vote: a taste-profile moment wins over an about-you card (which simply waits a vote).
-  const inDeck = res.isNew && input.source === "feed" && !res.gatePrompt;
+  // After the vote that reaches the limit, the client shows the "post a question" wall (no other deck extras then).
+  const postGatePrompt = res.isNew && postGate.prompt;
+  const inDeck = res.isNew && input.source === "feed" && !res.gatePrompt && !postGatePrompt;
   const [taste, likeYou] = await Promise.all([inDeck ? tasteMilestone(viewer, b.id) : null, likeYouFor(b.id, viewer)]);
   // Then "What's on your mind this week?" or its sign-up nudge (lib/mind.ts); an about-you card waits a vote for it.
   const mind = inDeck && !taste ? await mindAfterVote(viewer, await voteTotal(viewer)) : null;
   const about = inDeck && !taste && !mind ? await aboutAfterVote(viewer) : null;
-  return { ...res, about, likeYou, taste, mind };
+  return { ...res, about, likeYou, taste, mind, postGate: postGatePrompt };
 }
 
 /**
@@ -342,6 +353,9 @@ export async function linkDevice(userId: string, deviceId: string) {
         await tx.update(votes).set({ userId, deviceId: null }).where(eq(votes.id, dv.id));
       }
     }
+    // Questions posted as a guest (post-gate test) become this account's (still anonymous to others).
+    await tx.execute(sql`UPDATE battle SET author_id = ${userId}
+      WHERE author_id IN (SELECT id FROM "user" WHERE guest_device_id = ${deviceId} AND id <> ${userId})`);
     await tx.execute(sql`UPDATE skip s SET user_id = ${userId}, device_id = NULL
       WHERE s.device_id = ${deviceId} AND s.user_id IS NULL
       AND NOT EXISTS (SELECT 1 FROM skip s2 WHERE s2.battle_id = s.battle_id AND s2.user_id = ${userId})`);
