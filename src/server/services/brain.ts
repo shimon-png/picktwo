@@ -68,7 +68,9 @@ export async function brainScope(view: BrainView, days: number) {
   const cleanFrom = await nyMidnight(e.brainCleanFrom);
   const since = cleanFrom > windowStart ? cleanFrom : windowStart;
   const { ids, devs } = await adminIds();
-  const realUser = (col: SQL) => sql`(${col} IS NULL OR EXISTS (SELECT 1 FROM "user" ru WHERE ru.id = ${col} AND ru.email IS NOT NULL))`;
+  // Real person: an account with an email, or a guest's hidden posting account (post-gate test); not seed / "post as".
+  const realUser = (col: SQL) =>
+    sql`(${col} IS NULL OR EXISTS (SELECT 1 FROM "user" ru WHERE ru.id = ${col} AND (ru.email IS NOT NULL OR ru.guest_device_id IS NOT NULL)))`;
   return {
     view,
     cleanFrom,

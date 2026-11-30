@@ -94,6 +94,11 @@ export const users = pgTable("user", {
   housing: text("housing"),
   workStatus: text("work_status"),
   /** Pickbot Plus (PRD §12, payments not built yet): Plus until this time. Unused until Stripe is added. */
+  /**
+   * Set on the hidden account a signed-out visitor posts through ("post a question to keep voting" test): the
+   * browser it belongs to. Its battles are anonymous and move to the real account in linkDevice() on sign-up.
+   */
+  guestDeviceId: text("guest_device_id"),
   plusUntil: ts("plus_until"),
   stripeCustomerId: text("stripe_customer_id"),
   interests: text("interests").array().notNull().default([]),

@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { handlePostRequired, openPostGate } from "@/components/battle/PostGate";
 import { ExpertBadge } from "@/components/ui/ExpertBadge";
 import { useRef, useState } from "react";
 import { api, ApiError, toast } from "@/lib/client";
@@ -39,10 +40,12 @@ export function HeroBattle({
         body: { side, dwellMs: Date.now() - shownAt.current, source: "home" },
       });
       setRes(r.results);
+      if ((r as { postGate?: boolean }).postGate) openPostGate(1400);
       onVoted?.(r);
     } catch (e) {
       setPicked(null);
       setRes(null);
+      if (handlePostRequired(e)) return;
       if (e instanceof ApiError && e.code === "SIGNUP_REQUIRED") onGate?.();
       else toast((e as Error).message, "error");
     }

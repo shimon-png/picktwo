@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useState } from "react";
+import { handlePostRequired, openPostGate } from "@/components/battle/PostGate";
 import { useRouter } from "next/navigation";
 import { ChevronRight, PenLine } from "lucide-react";
 import { ApiError, api, setPP, toast } from "@/lib/client";
@@ -90,9 +91,11 @@ export function AskingCard({
       setLikeYou(r.likeYou ?? null);
       setPP(r.ppBalance);
       onVoted(r);
+      if ((r as { postGate?: boolean }).postGate) openPostGate(1200);
       logEvent("asking_voted", { ...log, id: open.id, side });
     } catch (e) {
       setVoted(null);
+      if (handlePostRequired(e)) return;
       if (e instanceof ApiError && e.code === "SIGNUP_REQUIRED") {
         setSignup(true);
         return;

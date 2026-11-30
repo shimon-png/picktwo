@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { handlePostRequired, openPostGate } from "@/components/battle/PostGate";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, ChevronUp, ExternalLink, Lock, Pencil, StopCircle, ThumbsDown, ThumbsUp, Trash2, Users, Zap } from "lucide-react";
@@ -64,9 +65,11 @@ export function BattleClient({ initial, signedIn, shareUrl, source = "link" }: {
         setSoftGate(true);
         setGate(true);
       }
+      if ((r as { postGate?: boolean }).postGate) openPostGate(1200);
       await refresh();
     } catch (e) {
       setV(prev);
+      if (handlePostRequired(e)) return;
       if (e instanceof ApiError && e.code === "SIGNUP_REQUIRED") setGate(true);
       else toast((e as Error).message, "error");
     } finally {

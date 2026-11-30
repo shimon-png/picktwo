@@ -7,6 +7,8 @@ import { pickTopicsArm } from "../../src/server/services/topics-test-rules";
 
 /** Free votes before the sign-up gate, and group B's dialog repeat (default config). */
 const FREE = ECONOMY_DEFAULTS.guestVoteLimit;
+/** A tiny valid PNG for upload tests. */
+const PNG_1PX = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==";
 const EVERY = ECONOMY_DEFAULTS.softGateEvery;
 
 /** Casts `n` new votes through the API as this page's visitor (refetching the feed as it runs out); returns the responses. */
@@ -34,7 +36,7 @@ const stamp = Date.now().toString(36);
  */
 let guests = 0;
 const salt = Math.random().toString(36).slice(2, 8);
-async function guestIn(browser: Browser, baseURL: string | undefined, arm: GateArm, opts: { mind?: boolean; topics?: boolean } = {}) {
+async function guestIn(browser: Browser, baseURL: string | undefined, arm: GateArm, opts: { mind?: boolean; topics?: boolean; postgate?: boolean } = {}) {
   const n = ++guests; // a new browser every call
   let id = "";
   // …and outside the about-you cards holdout, so the deck asks its questions.
@@ -51,7 +53,8 @@ async function guestIn(browser: Browser, baseURL: string | undefined, arm: GateA
     (!!opts.topics && pickTopicsArm(id, ECONOMY_DEFAULTS.topicsTestPct) !== "topics");
     i++
   )
-    id = `d_e2e${opts.topics ? "topics" : ""}${stamp}${salt}${arm}${n}x${i}`;
+    // "postgate" in the id puts the browser in the post-to-keep-voting wall group under e2e (services/post-gate.ts).
+    id = `d_e2e${opts.topics ? "topics" : ""}${opts.postgate ? "postgate" : ""}${stamp}${salt}${arm}${n}x${i}`;
   const ctx = await browser.newContext();
   await ctx.addCookies([{ name: "pt_vid", value: id, url: baseURL ?? "http://localhost:3000" }]);
   await ctx.addInitScript(() => localStorage.setItem("cp_tour_v1", "seen"));
@@ -821,4 +824,74 @@ test("Ask Pickbot deck card: shows once, at the account's tested position (never
     await p.waitForTimeout(2300);
   }
   await expect(promo).toHaveCount(0);
+});
+
+test("post a question to keep voting: wall after 2 votes, can't vote or close it, guest posts anonymously, then votes again", async ({ browser, baseURL }) => {
+  const ctx = await guestIn(browser, baseURL, "control", { postgate: true });
+  const p = await ctx.newPage();
+  await p.goto("/vote");
+  const wall = p.getByTestId("post-gate");
+  // Two votes go through.
+  for (let i = 0; i < 2; i++) {
+    const about = p.getByRole("article", { name: /^About you/ });
+    if (await about.isVisible()) {
+      await about.getByRole("button", { name: "Skip" }).click({ timeout: 3000 }).catch(() => {});
+      await expect(about).toBeHidden({ timeout: 5000 }).catch(() => {});
+    }
+    await p.getByRole("button", { name: /^Vote for/ }).first().click();
+    await p.waitForTimeout(2300);
+  }
+  // Then the wall: no way to close it, and the server refuses a 3rd vote.
+  await expect(wall.getByText("Post a question to continue voting")).toBeVisible({ timeout: 6000 });
+  await snap(p, "post-gate-wall");
+  await p.keyboard.press("Escape");
+  await expect(wall).toBeVisible();
+  await expect(wall.getByRole("button", { name: /close|not now/i })).toHaveCount(0);
+  const items = (await p.request.get("/api/feed?limit=20").then((r) => r.json())).items as { slug: string }[];
+  const refused = await p.request.post(`/api/battles/${items[0].slug}/vote`, { data: { side: "A" } });
+  expect(refused.status()).toBe(403);
+  expect((await refused.json()).error.code).toBe("POST_REQUIRED");
+  // The very simple form: question + two answers; guests confirm 18+ and post anonymously.
+  await wall.getByRole("link", { name: "Post a question" }).click();
+  await p.waitForURL(/\/post\/quick/);
+  const form = p.getByTestId("quick-post");
+  await snap(p, "post-gate-form");
+  await form.getByLabel("Your question").fill(`Is it rude to text during a first date? ${stamp}`);
+  await form.getByLabel("Option A", { exact: true }).fill("Rude");
+  await form.getByLabel("Option B", { exact: true }).fill("Fine");
+  // 18+ comes pre-ticked; unticking it blocks posting.
+  await expect(form.getByLabel("I’m 18 or older")).toBeChecked();
+  await form.getByText("I’m 18 or older").click();
+  await expect(form.getByRole("button", { name: "Post and keep voting" })).toBeDisabled();
+  await form.getByText("I’m 18 or older").click();
+  // A photo for option A (guests can upload too).
+  await form.getByLabel("Add photo for option A").setInputFiles({ name: "a.png", mimeType: "image/png", buffer: Buffer.from(PNG_1PX, "base64") });
+  await expect(form.getByRole("img", { name: "Photo for option A" })).toBeVisible();
+  await form.getByRole("button", { name: "Post and keep voting" }).click();
+  const done = p.getByTestId("quick-post-done");
+  await expect(done.getByText("Posted!", { exact: false })).toBeVisible();
+  // The question is up, shown as Anonymous.
+  await done.getByRole("link", { name: "See my question" }).click();
+  await expect(p.getByText(`Is it rude to text during a first date? ${stamp}`)).toBeVisible();
+  await expect(p.getByText("Anonymous").first()).toBeVisible();
+  // Voting works again, and the wall doesn't come back.
+  const again = await p.request.post(`/api/battles/${items[1].slug}/vote`, { data: { side: "B" } });
+  expect(again.status()).toBe(200);
+  expect((await again.json()).postGate).toBeFalsy();
+  await p.goto("/vote");
+  await p.waitForTimeout(1000);
+  await expect(wall).toHaveCount(0);
+  await ctx.close();
+});
+
+test("post a question to keep voting: the other half votes as usual", async ({ browser, baseURL }) => {
+  const ctx = await guestIn(browser, baseURL, "control");
+  const p = await ctx.newPage();
+  await p.goto("/vote");
+  const cast = await apiVotes(p, 5);
+  expect(cast.every((c) => c.status === 200)).toBe(true);
+  await p.goto("/vote");
+  await p.waitForTimeout(1000);
+  await expect(p.getByTestId("post-gate")).toHaveCount(0);
+  await ctx.close();
 });

@@ -238,6 +238,12 @@ export const ECONOMY_DEFAULTS = {
   askingCount: 5,
   /** Share of people (stable per account) who don't get Pickbot, to measure what it adds. */
   pickbotHoldoutPct: 10,
+  /**
+   * "Post a question to keep voting" A/B test (services/post-gate.ts): share of people (accounts and guest browsers)
+   * who must post a question after `postGateAfter` votes before voting on. 0 = off. People who ever posted are exempt.
+   */
+  postGateTestPct: 50,
+  postGateAfter: 2,
   /** Group B: the closable sign-up dialog shows again every this many votes after the free ones. */
   softGateEvery: 5,
   /** Close the loop (docs/rules/close-the-loop-and-experts.md): longest a battle can run, in hours (5 days). */

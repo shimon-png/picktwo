@@ -5,7 +5,7 @@ import { funnelNumbers, topNumbers } from "@/server/services/brain-top";
 import { nyDate, makeListHref } from "./ui";
 import { FunnelStrip, KpiTiles } from "./top";
 import { DayTable } from "./day-table";
-import { LiveTests, loadTests } from "./tests";
+import { LiveTests, PostGateTop, loadTests } from "./tests";
 import { TrendsTab } from "./tabs/trends";
 import { GrowthTab } from "./tabs/growth";
 import { DeckTab } from "./tabs/deck";
@@ -59,6 +59,11 @@ export default async function BrainPage({ searchParams }: { searchParams: Promis
           </Link>
         ))}
       </div>
+
+      {/* Shimon, Nov 30: the post-to-keep-voting experiment's dashboard sits at the very top. */}
+      <Suspense fallback={<p className="card p-4 text-sm text-zinc-500">Loading the post-to-keep-voting experiment…</p>}>
+        <PostGateTop />
+      </Suspense>
 
       <Suspense fallback={<TopSkeleton />}>
         <TopScreen days={days} view={view} />
