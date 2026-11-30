@@ -75,21 +75,33 @@ export const createBattleInput = z.object({
 });
 export type CreateBattleInput = z.infer<typeof createBattleInput>;
 
+/** How long a card was on screen before the pick, clamped to 0 to 1 hour (a tab left open overnight still votes). */
+export const DWELL_MAX_MS = 3_600_000;
+const dwell = z
+  .number()
+  .finite()
+  .transform((n) => Math.min(DWELL_MAX_MS, Math.max(0, Math.round(n))));
+
+/**
+ * Vote body. Only `side` can refuse a vote: everything else is analytics context, so a bad or out-of-range value is
+ * clamped or dropped (`.catch`) instead of showing the voter a validation error.
+ */
 export const voteInput = z.object({
   side: z.enum(["A", "B"]),
   reason: z.string().trim().max(140).optional(),
-  dwellMs: z.number().int().min(0).max(3_600_000).optional(),
-  source: z.enum(["link", "feed", "profile", "home", "discover", "search", "pickbot", "asking"]).optional(),
+  dwellMs: dwell.optional().catch(undefined),
+  source: z.enum(["link", "feed", "profile", "home", "discover", "search", "pickbot", "asking"]).optional().catch(undefined),
   /** Data-brain context (docs/brain/data-dictionary.md): how the pick was made and where in the deck. */
   meta: z
     .object({
-      method: z.enum(["tap", "swipe", "key", "button"]).optional(),
-      pos: z.number().int().min(0).max(100_000).optional(),
-      sessionId: z.string().regex(/^[A-Za-z0-9_-]{6,40}$/).optional(),
+      method: z.enum(["tap", "swipe", "key", "button"]).optional().catch(undefined),
+      pos: z.number().int().min(0).max(100_000).optional().catch(undefined),
+      sessionId: z.string().regex(/^[A-Za-z0-9_-]{6,40}$/).optional().catch(undefined),
       /** Topics A/B test: the deck topic the vote was made on ("mix" or a lib/topics.ts id). */
-      topic: z.enum(["mix", ...TOPIC_IDS] as [string, ...string[]]).optional(),
+      topic: z.enum(["mix", ...TOPIC_IDS] as [string, ...string[]]).optional().catch(undefined),
     })
-    .optional(),
+    .optional()
+    .catch(undefined),
 });
 
 /** Event names the browser may log through POST /api/events. Keep docs/brain/data-dictionary.md in sync. */
