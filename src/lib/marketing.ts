@@ -8,3 +8,9 @@ export const X_SIGNUP_EVENT_ID = process.env.NEXT_PUBLIC_X_SIGNUP_EVENT_ID ?? "t
 
 /** Set by the server when sign-up finishes; read (and cleared) by <XPixel/> to fire the conversion exactly once. */
 export const SIGNUP_CONVERSION_COOKIE = "cp_conv_signup";
+
+/**
+ * Microsoft Clarity (heat maps, session replays, rage/dead clicks; Alex Nov 30 2026). Off until
+ * NEXT_PUBLIC_CLARITY_ID is set to the project id from clarity.microsoft.com (Settings → Overview).
+ */
+export const CLARITY_ID = (process.env.NEXT_PUBLIC_CLARITY_ID ?? "").trim();

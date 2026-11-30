@@ -23,6 +23,9 @@ import { Nav, ChromeOnly, ContentShell, HeaderLogo, YouButton } from "@/componen
 import { PriorityPill } from "@/components/priority/PriorityPill";
 import { Toaster } from "@/components/ui/Toaster";
 import { XPixel } from "@/components/analytics/XPixel";
+import { Clarity } from "@/components/analytics/Clarity";
+import { CLARITY_ID } from "@/lib/marketing";
+import { clarityWho } from "@/server/clarity-who";
 import { Analytics } from "@vercel/analytics/next";
 import { Telemetry } from "@/components/layout/Telemetry";
 import { appUrl } from "@/lib/utils";
@@ -97,8 +100,10 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <Toaster />
         <PostGateWall />
         <XPixel />
+        {CLARITY_ID ? <Clarity id={CLARITY_ID} who={clarityWho(user?.id, deviceId)} signedIn={!!user} /> : null}
         <Analytics />
       </body>
     </html>
   );
 }
+

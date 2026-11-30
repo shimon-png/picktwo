@@ -9,6 +9,7 @@
  */
 import { createId } from "@/lib/id";
 import type { ClientEventName } from "@/lib/validators";
+import { clarity, clarityEventFor } from "@/lib/clarity";
 
 const SESSION_KEY = "cp:sess";
 const FIRST_TOUCH_KEY = "cp:first";
@@ -155,6 +156,8 @@ export function logEvent(name: ClientEventName, props: Record<string, unknown> =
     listen();
     const { sessionId, seq } = nextSeq();
     queue.push({ id: createId(), name, at: Date.now(), sessionId, seq, props });
+    const ce = clarityEventFor(name);
+    if (ce) clarity("event", ce);
     if (queue.length >= MAX_BATCH) flushEvents();
     else if (!timer) timer = setTimeout(() => flushEvents(), FLUSH_MS);
   } catch {}
