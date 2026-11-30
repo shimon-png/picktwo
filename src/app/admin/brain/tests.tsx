@@ -318,7 +318,7 @@ export function postGateSummary(pg: Loaded["pg"]): TestSummary {
     arms: pgArms,
     lift: lift(pgArms[0].value, pgArms[1].value),
     p: pg.pPosted,
-    badge: testBadge({ on: pOn, arms: pgArms, p: pg.pPosted }),
+    badge: pg.pct >= 100 ? { label: "Rolled out to everyone", tone: "win" } : testBadge({ on: pOn, arms: pgArms, p: pg.pPosted }),
     live: pOn,
   };
 }

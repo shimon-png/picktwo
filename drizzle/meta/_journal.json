@@ -365,6 +365,13 @@
       "when": 1796065579028,
       "tag": "0051_app_errors",
       "breakpoints": true
+    },
+    {
+      "idx": 52,
+      "version": "7",
+      "when": 1796075753216,
+      "tag": "0052_post_gate_rollout",
+      "breakpoints": true
     }
   ]
 }
