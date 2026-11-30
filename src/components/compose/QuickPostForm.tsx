@@ -1,7 +1,8 @@
 "use client";
 import { useEffect, useState } from "react";
-import { Check, Loader2 } from "lucide-react";
-import { api, toast } from "@/lib/client";
+/* eslint-disable @next/next/no-img-element */
+import { Check, ImagePlus, Loader2, X } from "lucide-react";
+import { api, toast, uploadImage } from "@/lib/client";
 import { logEvent } from "@/lib/events";
 
 const IDEAS = ["Is it rude to…?", "Should I text him back?", "Which one should I buy?", "Am I wrong for…?"];
@@ -15,17 +16,34 @@ export function QuickPostForm({ signedIn, next }: { signedIn: boolean; next: str
   const [a, setA] = useState("");
   const [b, setB] = useState("");
   const [showName, setShowName] = useState(false);
-  const [adult, setAdult] = useState(false);
+  // Pre-ticked (Shimon, Nov 30): one less tap; they can untick it.
+  const [adult, setAdult] = useState(true);
+  const [photoA, setPhotoA] = useState<string | null>(null);
+  const [photoB, setPhotoB] = useState<string | null>(null);
+  const [uploading, setUploading] = useState<"A" | "B" | null>(null);
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<string | null>(null);
   useEffect(() => logEvent("post_gate_form_shown", { signedIn }), [signedIn]);
 
-  const ready = title.trim().length >= 8 && a.trim() && b.trim() && (signedIn || adult);
+  const ready = title.trim().length >= 8 && a.trim() && b.trim() && (signedIn || adult) && !uploading;
+  async function addPhoto(side: "A" | "B", file: File | undefined) {
+    if (!file) return;
+    setUploading(side);
+    try {
+      const url = await uploadImage(file);
+      (side === "A" ? setPhotoA : setPhotoB)(url);
+    } catch (e) {
+      toast((e as Error).message, "error");
+    }
+    setUploading(null);
+  }
   async function post() {
     if (!ready || busy) return;
     setBusy(true);
     try {
-      const r = await api<{ slug: string }>("/api/post-gate", { body: { title, a, b, showName, adult } });
+      const r = await api<{ slug: string }>("/api/post-gate", {
+        body: { title, a, b, showName, adult, ...(photoA ? { imageA: photoA } : {}), ...(photoB ? { imageB: photoB } : {}) },
+      });
       setDone(r.slug);
     } catch (e) {
       toast((e as Error).message, "error");
@@ -75,15 +93,32 @@ export function QuickPostForm({ signedIn, next }: { signedIn: boolean; next: str
         ))}
       </div>
       <div className="grid grid-cols-2 gap-2">
-        <label className="space-y-1.5">
-          <span className="text-[13px] font-medium text-a">Option A</span>
-          <input value={a} onChange={(e) => setA(e.target.value.slice(0, 60))} placeholder="Yes" className="input w-full text-[16px]" aria-label="Option A" />
-        </label>
-        <label className="space-y-1.5">
-          <span className="text-[13px] font-medium text-b">Option B</span>
-          <input value={b} onChange={(e) => setB(e.target.value.slice(0, 60))} placeholder="No" className="input w-full text-[16px]" aria-label="Option B" />
-        </label>
+        {(
+          [
+            ["A", a, setA, photoA, setPhotoA, "Yes", "text-a"],
+            ["B", b, setB, photoB, setPhotoB, "No", "text-b"],
+          ] as const
+        ).map(([side, val, setVal, photo, setPhoto, ph, tone]) => (
+          <div key={side} className="space-y-1.5">
+            <span className={`text-[13px] font-medium ${tone}`}>Option {side}</span>
+            <PhotoBox
+              side={side}
+              photo={photo}
+              busy={uploading === side}
+              onPick={(f) => addPhoto(side, f)}
+              onClear={() => setPhoto(null)}
+            />
+            <input
+              value={val}
+              onChange={(e) => setVal(e.target.value.slice(0, 60))}
+              placeholder={ph}
+              className="input w-full text-[16px]"
+              aria-label={`Option ${side}`}
+            />
+          </div>
+        ))}
       </div>
+      <p className="-mt-2 text-[12px] text-ink/50">Photos are optional. No faces of kids, please.</p>
       {signedIn ? (
         <label className="flex items-center gap-2 text-[14px]">
           <input type="checkbox" checked={showName} onChange={(e) => setShowName(e.target.checked)} /> Show my name (otherwise it’s anonymous)
@@ -100,5 +135,38 @@ export function QuickPostForm({ signedIn, next }: { signedIn: boolean; next: str
         {busy ? <Loader2 className="mx-auto size-5 animate-spin" /> : "Post and keep voting"}
       </button>
     </div>
+  );
+}
+
+/** Square tap target: add a photo for this option (optional), or show it with a remove button. */
+function PhotoBox({ side, photo, busy, onPick, onClear }: { side: "A" | "B"; photo: string | null; busy: boolean; onPick: (f: File | undefined) => void; onClear: () => void }) {
+  if (photo)
+    return (
+      <div className="relative aspect-square overflow-hidden rounded-[14px]">
+        <img src={photo} alt={`Photo for option ${side}`} className="size-full object-cover" />
+        <button type="button" aria-label={`Remove photo ${side}`} className="absolute right-1.5 top-1.5 rounded-full bg-black/60 p-1 text-white" onClick={onClear}>
+          <X className="size-4" />
+        </button>
+      </div>
+    );
+  return (
+    <label
+      className={`flex aspect-square cursor-pointer flex-col items-center justify-center gap-1 rounded-[14px] border-2 border-dashed text-[13px] ${
+        side === "A" ? "border-a/40 text-a" : "border-b/40 text-b"
+      }`}
+    >
+      {busy ? <Loader2 className="size-6 animate-spin" /> : <ImagePlus className="size-6" />}
+      <span>{busy ? "Uploading…" : "Add photo"}</span>
+      <input
+        type="file"
+        accept="image/jpeg,image/png,image/webp"
+        className="sr-only"
+        aria-label={`Add photo for option ${side}`}
+        onChange={(e) => {
+          onPick(e.target.files?.[0]);
+          e.target.value = "";
+        }}
+      />
+    </label>
   );
 }

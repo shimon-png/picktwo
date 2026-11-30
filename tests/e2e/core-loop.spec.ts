@@ -7,6 +7,8 @@ import { pickTopicsArm } from "../../src/server/services/topics-test-rules";
 
 /** Free votes before the sign-up gate, and group B's dialog repeat (default config). */
 const FREE = ECONOMY_DEFAULTS.guestVoteLimit;
+/** A tiny valid PNG for upload tests. */
+const PNG_1PX = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFBQIAX8jx0gAAAABJRU5ErkJggg==";
 const EVERY = ECONOMY_DEFAULTS.softGateEvery;
 
 /** Casts `n` new votes through the API as this page's visitor (refetching the feed as it runs out); returns the responses. */
@@ -855,10 +857,16 @@ test("post a question to keep voting: wall after 2 votes, can't vote or close it
   const form = p.getByTestId("quick-post");
   await snap(p, "post-gate-form");
   await form.getByLabel("Your question").fill(`Is it rude to text during a first date? ${stamp}`);
-  await form.getByLabel("Option A").fill("Rude");
-  await form.getByLabel("Option B").fill("Fine");
+  await form.getByLabel("Option A", { exact: true }).fill("Rude");
+  await form.getByLabel("Option B", { exact: true }).fill("Fine");
+  // 18+ comes pre-ticked; unticking it blocks posting.
+  await expect(form.getByLabel("I’m 18 or older")).toBeChecked();
+  await form.getByText("I’m 18 or older").click();
   await expect(form.getByRole("button", { name: "Post and keep voting" })).toBeDisabled();
   await form.getByText("I’m 18 or older").click();
+  // A photo for option A (guests can upload too).
+  await form.getByLabel("Add photo for option A").setInputFiles({ name: "a.png", mimeType: "image/png", buffer: Buffer.from(PNG_1PX, "base64") });
+  await expect(form.getByRole("img", { name: "Photo for option A" })).toBeVisible();
   await form.getByRole("button", { name: "Post and keep voting" }).click();
   const done = p.getByTestId("quick-post-done");
   await expect(done.getByText("Posted!", { exact: false })).toBeVisible();

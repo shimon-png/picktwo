@@ -1,6 +1,6 @@
 import { put } from "@vercel/blob";
-import { handler } from "@/server/api";
-import { requireUser } from "@/server/viewer";
+import { handler, clientIp } from "@/server/api";
+import { getViewer } from "@/server/viewer";
 import { rateLimit } from "@/server/ratelimit";
 import { AppError } from "@/server/errors";
 import { createId } from "@/lib/id";
@@ -9,8 +9,12 @@ const MAX = 4 * 1024 * 1024; // images are resized client-side (≤1600px) befor
 const TYPES = ["image/jpeg", "image/png", "image/webp"];
 
 export const POST = handler(async (req) => {
-  const user = await requireUser();
-  await rateLimit("upload", user.id);
+  // Signed in, or a guest browser posting from the quick form (services/post-gate.ts). Photos are screened when the
+  // battle is created (screenPhotos), like every other post.
+  const { user, deviceId } = await getViewer();
+  if (!user && !deviceId) throw new AppError("UNAUTHORIZED", "Please sign in first");
+  await rateLimit("upload", user?.id ?? deviceId!);
+  if (!user) await rateLimit("upload", `ip:${await clientIp()}`);
   const form = await req.formData();
   const file = form.get("file");
   if (!(file instanceof File)) throw new AppError("VALIDATION", "No file");

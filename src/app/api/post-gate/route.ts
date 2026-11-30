@@ -11,10 +11,15 @@ import { guestPost } from "@/server/services/post-gate";
 import { profileIncomplete } from "@/lib/profile";
 import { TITLE_MAX } from "@/lib/constants";
 
+const okImage = (s: string) => s.startsWith("https://") || s.startsWith("data:image/");
+
 const input = z.object({
   title: z.string().trim().min(8, "Ask a full question").max(TITLE_MAX),
   a: z.string().trim().min(1, "Give option A a name").max(60),
   b: z.string().trim().min(1, "Give option B a name").max(60),
+  /** Optional photo per option (from /api/upload). */
+  imageA: z.string().max(2_000_000).refine(okImage, "Invalid image").optional(),
+  imageB: z.string().max(2_000_000).refine(okImage, "Invalid image").optional(),
   /** Signed-in only; guests always post anonymously. */
   showName: z.boolean().default(false),
   /** Guests confirm they're 18+ (the product's rule) since they never went through sign-up. */
@@ -37,7 +42,10 @@ export const POST = handler(async (req) => {
     tags: {},
     visibility: "PUBLIC" as const,
     deadlineHours: 24,
-    options: [{ label: i.a }, { label: i.b }] as [{ label: string }, { label: string }],
+    options: [
+      { label: i.a, imageUrl: i.imageA },
+      { label: i.b, imageUrl: i.imageB },
+    ] as [{ label: string; imageUrl?: string }, { label: string; imageUrl?: string }],
   };
   let slug: string;
   if (viewer.user) {
