@@ -15,7 +15,7 @@ import { activeMindTopic } from "./mind";
 import { mindFactor } from "@/lib/mind";
 import { MIX, countTopics, topicOf, type DeckTopic, type TopicId } from "@/lib/topics";
 
-export type FeedItem = BattleCard & { score: number; topic?: TopicId; arm?: "engine" | "holdout"; featured?: boolean; opener?: boolean; pickRate?: number; debug?: Record<string, number> };
+export type FeedItem = BattleCard & { score: number; topic?: TopicId; arm?: "engine" | "holdout"; featured?: boolean; human?: boolean; opener?: boolean; pickRate?: number; debug?: Record<string, number> };
 
 export async function getFeed(viewer: { user: User | null; deviceId: string | null }, opts: { limit?: number; debug?: boolean; topic?: DeckTopic } = {}) {
   return (await getDeck(viewer, opts)).items;
@@ -192,6 +192,7 @@ export async function getDeck(
     topic: topicById.get(picked[i].row.b.id),
     score: picked[i].score,
     ...(picked[i].row.b.tags?.featured ? { featured: true } : {}),
+    ...(picked[i].human ? { human: true } : {}),
     ...(openerId === picked[i].row.b.id ? { opener: true } : {}),
     ...(wantRates ? { pickRate: Math.round(pickRate(decisions.get(picked[i].row.b.id)?.votes ?? 0, decisions.get(picked[i].row.b.id)?.skips ?? 0, avgPick) * 1000) / 1000 } : {}),
     ...(opts.debug ? { debug: { priorityFactor: picked[i].pf, openLoops: picked[i].openLoops } } : {}),

@@ -163,6 +163,8 @@ const HOME_TARGETS: Record<string, string> = {
   hero_card: "Homepage preview card",
   deciding_see_all: "Deciding right now → Vote",
   deciding_card: "Deciding right now card",
+  deciding_mine: "Deciding right now: own battle",
+  hero_title: "Headline → post a battle",
   story_card: "How it turned out story",
   bottom_ask: "Ask the crowd (bottom)",
 };

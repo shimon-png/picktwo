@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { onboardingUrl, profileIncomplete } from "@/lib/profile";
-import { and, eq, gte, isNotNull, sql } from "drizzle-orm";
+import { and, eq, gt, gte, isNotNull, sql } from "drizzle-orm";
 import { ArrowRight, Camera, MessageCircleHeart, Sparkles, ThumbsDown, ThumbsUp, Users, Zap } from "lucide-react";
 import { getViewer } from "@/server/viewer";
 import { getFeed } from "@/server/services/feed";
@@ -23,6 +23,7 @@ import { Avatar } from "@/components/ui/Avatar";
 import { track } from "@/server/analytics";
 import { kidAgeLabel } from "@/lib/constants";
 import { cn, pct, timeLeft } from "@/lib/utils";
+import { heroOrder, pickDeciding } from "@/lib/deciding";
 
 export const dynamic = "force-dynamic";
 
@@ -37,7 +38,7 @@ export default async function HomePage() {
 
   track("landing_viewed", {}, { deviceId: viewer.deviceId });
   const weekAgo = new Date(Date.now() - 7 * 86400_000);
-  const [feed, stories, [{ weekVotes }], economy, guestLeft, softGate, arm] = await Promise.all([
+  const [feed, stories, [{ weekVotes }], economy, guestLeft, softGate, arm, own] = await Promise.all([
     getFeed({ user: null, deviceId: viewer.deviceId }, { limit: 200 }),
     battleCards(and(eq(battles.visibility, "PUBLIC"), eq(battles.status, "CLOSED"), isNotNull(outcomes.id)), 20),
     db.select({ weekVotes: sql<number>`count(*)::int` }).from(votes).where(gte(votes.createdAt, weekAgo)),
@@ -45,6 +46,17 @@ export default async function HomePage() {
     guestVotesLeft({ user: null, deviceId: viewer.deviceId }),
     softGateFor({ user: null, deviceId: viewer.deviceId }),
     topicsArm({ user: null, deviceId: viewer.deviceId }),
+    // This browser's own open battles (a guest's anonymous post from the post-to-keep-voting wall), newest first.
+    viewer.deviceId
+      ? battleCards(
+          and(
+            eq(battles.status, "OPEN"),
+            gt(battles.deadline, new Date()),
+            sql`${battles.authorId} IN (SELECT u.id FROM "user" u WHERE u.guest_device_id = ${viewer.deviceId})`,
+          ),
+          2,
+        )
+      : Promise.resolve([] as BattleCard[]),
   ]);
   // Skip repeat stories (same question/options posted more than once).
   const seenStories = new Set<string>();
@@ -52,14 +64,14 @@ export default async function HomePage() {
     const k = `${b.title}|${b.labelA}|${b.labelB}`.toLowerCase();
     return seenStories.has(k) ? false : (seenStories.add(k), true);
   });
-  const live = feed[0];
-  // "Deciding now" shows the top of the ranked feed; the hero cycles through every other live battle the visitor
-  // hasn't voted on, in random order, with no repeats (Alex, Nov 24). Votes there count toward the free votes.
-  // A featured battle (battle.tags.featured) is always the first hero card, and isn't repeated in "Deciding now".
+  // Real people's battles first everywhere on the homepage (Alex, Dec 1; lib/deciding.ts):
+  // "Deciding now" = your own battle first, then real people's newest first, then seeds.
+  // The hero cycles through every live battle the visitor hasn't voted on, no repeats (Alex, Nov 24): real people's up
+  // front, newest first, mixed 3 real : 1 seed (75/25) while they last, seeds in random order. Votes there count toward
+  // the free votes. A featured battle (battle.tags.featured) is always the first hero card, and isn't in "Deciding now".
   const featured = feed.filter((b) => b.featured);
-  const rest = feed.filter((b) => !b.featured);
-  const deciding = rest.slice(0, rest.length > 16 ? 8 : 1);
-  const heroBattles = [...featured, ...shuffle(rest.length > 16 ? rest.slice(8) : rest)];
+  const deciding = pickDeciding(own, feed.filter((b) => !b.featured));
+  const heroBattles = [...featured, ...heroOrder(feed.filter((b) => !b.featured), new Set(own.map((b) => b.id)), shuffle)];
 
   return (
     <div className="-mx-4 -mt-2 overflow-x-clip">
@@ -79,9 +91,12 @@ export default async function HomePage() {
             <Sparkles className="size-3.5" aria-hidden /> Holiday gift season is here
           </span>
         )}
+        {/* The headline is a tap target too: straight into posting a battle (Alex, Dec 1). */}
         <h1 className="display mx-auto mt-5 max-w-md text-[44px] sm:text-[52px]">
-          Can’t decide?{" "}
-          <em className="text-b">Ask people like you.</em>
+          <Link href="/signin?callbackUrl=/post" data-track="hero_title" className="transition active:opacity-70">
+            Can’t decide?{" "}
+            <em className="text-b underline decoration-b/30 decoration-2 underline-offset-[6px]">Ask people like you.</em>
+          </Link>
         </h1>
         <p className="mx-auto mt-4 max-w-sm text-[17px] leading-relaxed text-zinc-600">
           Get honest votes in minutes from people like you, or ask Pickbot, our AI that learns your taste and answers for you.
@@ -96,7 +111,7 @@ export default async function HomePage() {
         </div>
         <p className="mt-3 text-xs text-zinc-500">Free · no account needed to vote</p>
 
-        {live && (
+        {heroBattles.length > 0 && (
           <div className="relative mx-auto mt-10 max-w-sm text-left">
             {/* fanned cards behind the live one, then a straight full-width card just above it */}
             <div aria-hidden className="absolute inset-x-6 -top-5 h-24 -rotate-6 rounded-[22px] bg-pink-soft shadow-ring" />
@@ -240,11 +255,20 @@ function Tile({ img, label, side, className }: { img: string | null; label: stri
   );
 }
 
-function DecidingCard({ b }: { b: BattleCard }) {
+function DecidingCard({ b }: { b: BattleCard & { mine?: boolean } }) {
   const total = b.votesA + b.votesB;
   const handle = b.authorHandle ? `@${b.authorHandle}` : (b.authorName ?? "someone");
   return (
-    <Link href={`/b/${b.slug}?src=home`} data-track="deciding_card" className="block overflow-hidden rounded-[18px] bg-white shadow-card transition active:scale-[0.98]">
+    <Link
+      href={`/b/${b.slug}?src=home`}
+      data-track={b.mine ? "deciding_mine" : "deciding_card"}
+      className={cn("relative block overflow-hidden rounded-[18px] bg-white shadow-card transition active:scale-[0.98]", b.mine && "ring-[3px] ring-pink")}
+    >
+      {b.mine && (
+        <span data-testid="deciding-mine" className="absolute left-2.5 top-2.5 z-10 inline-flex items-center gap-1 rounded-full bg-pink px-2.5 py-1 text-[12px] font-medium text-white shadow-card">
+          <Sparkles className="size-3.5" aria-hidden /> Your battle is live
+        </span>
+      )}
       <span className="relative grid h-[150px] grid-cols-2 gap-px bg-white">
         <Tile img={b.imageA} label={b.labelA} side="A" />
         <Tile img={b.imageB} label={b.labelB} side="B" />
@@ -255,9 +279,15 @@ function DecidingCard({ b }: { b: BattleCard }) {
       <span className="block p-3">
         <span className="line-clamp-2 min-h-[2.6em] text-[15px] leading-snug">{b.title}</span>
         <span className="mt-2 flex items-center gap-1.5 text-xs text-zinc-500">
-          <Avatar name={handle} seed={b.authorHandle ?? b.id} src={b.authorImage} size={16} />
-          <span className="truncate">{handle}</span>
-          <span className="ml-auto shrink-0">{total > 0 ? `${total} votes` : timeLeft(b.deadline)}</span>
+          {b.mine ? (
+            <span className="truncate text-pink">{b.anon ? "Only you can see it's yours" : "Posted by you"}</span>
+          ) : (
+            <>
+              <Avatar name={handle} seed={b.authorHandle ?? b.id} src={b.authorImage} size={16} />
+              <span className="truncate">{handle}</span>
+            </>
+          )}
+          <span className="ml-auto shrink-0">{total > 0 ? `${total} vote${total === 1 ? "" : "s"}` : timeLeft(b.deadline)}</span>
         </span>
       </span>
     </Link>
