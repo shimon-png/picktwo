@@ -75,7 +75,7 @@ export function Nav({ ask = false }: { ask?: boolean }) {
     { href: "/vote", label: "Vote", icon: Layers, match: (p: string) => p.startsWith("/vote") || p === "/" },
     ...(ask ? [{ href: "/ask", label: "Ask", icon: Sparkles, match: (p: string) => p.startsWith("/ask") }] : []),
     { href: "/post", label: "Post", icon: PlusSquare, match: (p: string) => p.startsWith("/post") },
-    { href: "/discover", label: "Discover", icon: Compass, match: (p: string) => p.startsWith("/discover") || p.startsWith("/u/") },
+    { href: "/discover", label: "Discover", icon: Compass, match: (p: string) => p.startsWith("/discover") || p.startsWith("/results") || p.startsWith("/u/") },
   ];
   return (
     <nav

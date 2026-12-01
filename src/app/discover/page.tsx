@@ -103,6 +103,15 @@ async function Boards({ viewer, viewerId }: { viewer: Viewer; viewerId: string |
           </div>
         </section>
       )}
+      <Link href="/results" className="card flex items-center justify-between p-4" data-testid="all-results-link">
+        <span>
+          <span className="block text-[17px] font-medium text-ink">All results</span>
+          <span className="block text-[13px] text-zinc-500">See how the crowd voted on every battle</span>
+        </span>
+        <span className="text-accent" aria-hidden>
+          →
+        </span>
+      </Link>
       <Section title="Top battles" sub="Live battles with the most votes. Tap one to vote.">
         <BattleList cards={battles} src="discover" empty="No live battles right now." />
       </Section>
