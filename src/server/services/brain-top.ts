@@ -27,7 +27,7 @@ export type TopNumbers = {
   today: string;
   signupsToday: number;
   /** Day by day for the table on the top screen, newest first (at least 16 days, more for a 30-day window). */
-  daily: { day: string; visitors: number; visits: number; signups: number; votes: number; voters: number; posts: number }[];
+  daily: { day: string; visitors: number; visits: number; signups: number; votes: number; voters: number; posts: number; pickbot: number }[];
   ue: Awaited<ReturnType<typeof ueBasics>>;
 };
 
@@ -35,7 +35,7 @@ export async function topNumbers(view: BrainView, days = 7): Promise<TopNumbers>
   const scope = await brainScope(view, Math.max(16, days + 1));
   const { since, ev, vt } = scope;
   const firstFrom = scope.cleanFrom ?? "1970-01-01T00:00:00.000Z";
-  const [daily, bounce, ret, ue] = await Promise.all([
+  const [daily, bounce, ret, ue, asked] = await Promise.all([
     dailyNumbers(scope),
     db.execute<{ day: string; visitors: number; bounced: number }>(sql`
       WITH s AS (
@@ -68,7 +68,13 @@ export async function topNumbers(view: BrainView, days = 7): Promise<TopNumbers>
       WHERE f.first >= (${since}::timestamptz AT TIME ZONE ${TZ})::date
       GROUP BY f.first`),
     ueBasics(),
+    // People who used Pickbot that day (asked a question or a follow-up).
+    db.execute<{ day: string; people: number }>(sql`
+      SELECT ${nyDay(sql`e.created_at`)} AS day, count(DISTINCT ${WHO_E})::int AS people
+      FROM ${EV_FROM} WHERE e.name = 'pickbot_asked' AND e.created_at > ${since} AND ${ev}
+      GROUP BY 1`),
   ]);
+  const askedBy = new Map([...asked].map((r) => [r.day, Number(r.people)]));
 
   const now = new Date();
   const today = nyDayOf(now);
@@ -80,6 +86,7 @@ export async function topNumbers(view: BrainView, days = 7): Promise<TopNumbers>
     signups: Number(d.signups),
     voters: Number(d.voters),
     posts: Number(d.posts),
+    pickbot: askedBy.get(d.day) ?? 0,
   }));
   const bounceBy = new Map([...bounce].map((r) => [r.day, r]));
   const retBy = new Map([...ret].map((r) => [r.day, r]));

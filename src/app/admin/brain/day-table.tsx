@@ -5,7 +5,7 @@
 import Link from "next/link";
 import type { BrainListKind } from "@/server/services/brain-lists";
 import type { TopNumbers } from "@/server/services/brain-top";
-import { Delta, Ratio, Rows, dayBreakEven, ratio } from "./ui";
+import { Delta, Rate, Ratio, Rows, dayBreakEven, ratio } from "./ui";
 
 export function DayTable({ daily, ue, listHref, days, trendsHref }: { daily: TopNumbers["daily"]; ue: TopNumbers["ue"]; listHref: (kind: BrainListKind, day?: string) => string; days: number; trendsHref: string }) {
   const rows = daily.slice(0, days === 1 ? 2 : days + 1);
@@ -18,7 +18,7 @@ export function DayTable({ daily, ue, listHref, days, trendsHref }: { daily: Top
         </Link>
       </div>
       <Rows
-        head={["Day", "Visitors (people)", "Visits", "Sign-ups", "Votes", "Voters (people)", "Votes per voter", "Votes per visitor", "Battles posted", "Break-even per visitor"]}
+        head={["Day", "Visitors (people)", "Visits", "Sign-ups", "Sign-up rate", "Votes", "Voters (people)", "Votes per voter", "Votes per visitor", "Battles posted", "Used Pickbot (people)", "Break-even per visitor"]}
         rows={rows.map((d, i) => {
           const prev = rows[i + 1] ?? daily[i + 1];
           const cell = (kind: BrainListKind, now: number, before: number | undefined) =>
@@ -34,11 +34,13 @@ export function DayTable({ daily, ue, listHref, days, trendsHref }: { daily: Top
             cell("visitors", d.visitors, prev?.visitors),
             cell("visitors", d.visits, prev?.visits),
             cell("signups", d.signups, prev?.signups),
+            <Rate key="sur" now={ratio(d.signups, d.visitors)} prev={prev && ratio(prev.signups, prev.visitors)} />,
             cell("votes", d.votes, prev?.votes),
             cell("voters", d.voters, prev?.voters),
             <Ratio key="vpv" now={ratio(d.votes, d.voters)} prev={prev && ratio(prev.votes, prev.voters)} />,
             <Ratio key="vpvis" now={ratio(d.votes, d.visitors)} prev={prev && ratio(prev.votes, prev.visitors)} />,
             cell("battles", d.posts, prev?.posts),
+            cell("askers", d.pickbot, prev?.pickbot),
             dayBreakEven(ue, d),
           ];
         })}
@@ -46,7 +48,7 @@ export function DayTable({ daily, ue, listHref, days, trendsHref }: { daily: Top
       <p className="text-xs text-zinc-500">
         New York days, newest first; the top row is today so far. Tap any number to see who or what is behind it. The small number is the change from
         the day before. Visitors and Voters are people, so someone active on two days counts on both. Votes per voter = votes ÷ people who voted that day;
-        votes per visitor = votes ÷ everyone who visited. Break-even per visitor = that day&apos;s visitors, visits, votes and sign-ups run through Unit
+        votes per visitor = votes ÷ everyone who visited. Sign-up rate = sign-ups ÷ visitors that day (the small number is the change in percentage points). Used Pickbot = people who asked Pickbot a question or a follow-up that day. Break-even per visitor = that day&apos;s visitors, visits, votes and sign-ups run through Unit
         economics (same prices and serving cost).
       </p>
     </section>

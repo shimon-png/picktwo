@@ -234,7 +234,7 @@ export default async function BrainListPage({
               <tr className="text-left text-xs text-zinc-500">
                 <th className="py-1 pr-2 font-normal">Person</th>
                 <th className="py-1 pr-2 text-right font-normal">
-                  {list.kind === "voters" ? "Votes" : list.kind === "newvoters" ? "Votes in window" : list.kind === "visitors" ? "Visits" : list.kind === "askers" ? "Questions" : "Times"}
+                  {list.kind === "voters" ? "Votes" : list.kind === "newvoters" ? "Votes in window" : list.kind === "visitors" ? "Visits" : list.kind === "askers" ? "Questions + follow-ups" : "Times"}
                 </th>
                 {list.kind !== "askers" && <th className="py-1 pr-2 text-right font-normal">Asked Pickbot</th>}
                 <th className="py-1 pr-2 font-normal">{list.kind === "newvoters" ? "First vote" : "First"}</th>

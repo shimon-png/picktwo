@@ -275,7 +275,7 @@ export async function brainList(
           ) f WHERE f.first > ${since} AND ${onDay(sql`f.first`)}`
       : kind === "askers"
       ? sql`SELECT ${WHO_E} AS who, count(*)::int AS n, min(e.created_at) AS first, max(e.created_at) AS last
-          FROM ${EV_FROM} WHERE e.name = 'pickbot_asked' AND COALESCE(e.props->>'followUp', 'false') <> 'true'
+          FROM ${EV_FROM} WHERE e.name = 'pickbot_asked'
             AND e.created_at > ${since} AND ${ev} AND ${onDay(sql`e.created_at`)} GROUP BY 1`
       : kind === "voters"
       ? sql`SELECT ${WHO_V} AS who, count(*)::int AS n, min(v.created_at) AS first, max(v.created_at) AS last

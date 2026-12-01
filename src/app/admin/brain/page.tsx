@@ -60,11 +60,6 @@ export default async function BrainPage({ searchParams }: { searchParams: Promis
         ))}
       </div>
 
-      {/* Shimon, Nov 30: the post-to-keep-voting experiment's dashboard sits at the very top. */}
-      <Suspense fallback={<p className="card p-4 text-sm text-zinc-500">Loading the post-to-keep-voting experiment…</p>}>
-        <PostGateTop />
-      </Suspense>
-
       <Suspense fallback={<TopSkeleton />}>
         <TopScreen days={days} view={view} />
       </Suspense>
@@ -125,11 +120,15 @@ async function TopScreen({ days, view }: { days: number; view: BrainView }) {
   const testHref = (id: string) => `/admin/brain?tab=experiments&days=${days}${view === "all" ? "&view=all" : ""}${id ? `#test-${id}` : ""}`;
   return (
     <>
+      {/* Shimon, Dec 1: Day by day first, then the experiment in focus, then the headline tiles. */}
+      <DayTable daily={top.daily} ue={top.ue} listHref={listHref} days={days} trendsHref={`/admin/brain?tab=trends&days=${days}${view === "all" ? "&view=all" : ""}`} />
+      <Suspense fallback={<p className="card p-4 text-sm text-zinc-500">Loading the post-to-keep-voting experiment…</p>}>
+        <PostGateTop />
+      </Suspense>
       <KpiTiles top={top} growthHref={`/admin/brain?tab=growth&days=${days}${view === "all" ? "&view=all" : ""}#unit-economics`} listHref={(k, day) => makeListHref(1, view)(k, day)} journeyHref={(s) => `/admin/journey?days=1${view === "all" ? "&view=all" : ""}&step=${encodeURIComponent(s)}#people`} />
       <p className="text-[11px] text-zinc-500">
         Headline tiles: today so far (New York time) against the 7 days before, whatever window is picked. {view === "clean" ? `Clean view: real people only, from ${cleanFrom}; seed votes, made-up accounts, admins and bots left out.` : "All data: includes seed votes and admin test activity (bots still left out)."} Number checks are on the Checks tab.
       </p>
-      <DayTable daily={top.daily} ue={top.ue} listHref={listHref} days={days} trendsHref={`/admin/brain?tab=trends&days=${days}${view === "all" ? "&view=all" : ""}`} />
       <FunnelStrip steps={funnel} days={days} journeyHref={journeyHref} gateHref={listHref("gates")} />
       <LiveTests tests={tests.summaries} href={testHref} />
     </>
