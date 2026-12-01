@@ -73,7 +73,7 @@ export function OptionEditor({ side, value, onChange }: { side: "A" | "B"; value
   }
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-1.5">
+    <div className="flex flex-1 flex-col gap-1.5">
       <div
         className={cn(
           "relative min-h-[120px] flex-1 overflow-hidden rounded-xl",
