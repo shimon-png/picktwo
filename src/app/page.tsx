@@ -249,7 +249,7 @@ function Tile({ img, label, side, className }: { img: string | null; label: stri
       {img ? (
         <img src={img} alt="" className="absolute inset-0 size-full object-cover" loading="lazy" />
       ) : (
-        <span className={cn("flex size-full items-center justify-center p-2 text-center text-[13px] leading-tight")}>{label}</span>
+        <span className={cn("flex size-full items-center justify-center py-2 text-center text-[13px] leading-tight", side === "A" ? "pl-2 pr-5" : "pl-5 pr-2")}>{label}</span>
       )}
     </span>
   );
@@ -262,7 +262,7 @@ function DecidingCard({ b }: { b: BattleCard & { mine?: boolean } }) {
     <Link
       href={`/b/${b.slug}?src=home`}
       data-track={b.mine ? "deciding_mine" : "deciding_card"}
-      className={cn("relative block overflow-hidden rounded-[18px] bg-white shadow-card transition active:scale-[0.98]", b.mine && "ring-[3px] ring-pink")}
+      className={cn("relative block overflow-hidden rounded-[18px] bg-white shadow-card transition active:scale-[0.98]", b.mine && "border-[3px] border-pink")}
     >
       {b.mine && (
         <span data-testid="deciding-mine" className="absolute left-2.5 top-2.5 z-10 inline-flex items-center gap-1 rounded-full bg-pink px-2.5 py-1 text-[12px] font-medium text-white shadow-card">
