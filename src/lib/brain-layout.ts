@@ -9,6 +9,7 @@ export const BRAIN_BLOCKS = [
   { id: "tiles", label: "Headline numbers" },
   { id: "funnel", label: "Funnel" },
   { id: "live", label: "Live experiments" },
+  { id: "retention", label: "Retention curves" },
 ] as const;
 export type BrainBlockId = (typeof BRAIN_BLOCKS)[number]["id"];
 export const DEFAULT_ORDER: BrainBlockId[] = BRAIN_BLOCKS.map((b) => b.id);

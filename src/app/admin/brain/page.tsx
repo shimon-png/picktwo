@@ -15,6 +15,7 @@ import { ExperimentsTab } from "./tabs/experiments";
 import { FeaturesTab } from "./tabs/features";
 import { PeopleTab } from "./tabs/people";
 import { CreatorsTab, CreatorsTop } from "./tabs/creators";
+import { RetentionCurves } from "./retention";
 import { ChecksTab } from "./tabs/checks";
 
 export const dynamic = "force-dynamic";
@@ -146,6 +147,11 @@ async function TopScreen({ days, view }: { days: number; view: BrainView }) {
         ),
         funnel: <FunnelStrip steps={funnel} days={days} journeyHref={journeyHref} gateHref={listHref("gates")} />,
         live: <LiveTests tests={tests.summaries} href={testHref} />,
+        retention: (
+          <Suspense fallback={<p className="card h-[420px] p-4 text-sm text-zinc-500">Loading retention curves…</p>}>
+            <RetentionCurves view={view} />
+          </Suspense>
+        ),
       }}
     />
   );
