@@ -95,6 +95,33 @@ async function recentVoteThemes(v: Viewer): Promise<{ themes: (string | null)[];
   return { themes: rows.map((r) => r.theme), titles: rows.slice(0, 15).map((r) => (r.picked ? `${r.title} → picked "${r.picked}"` : r.title)) };
 }
 
+/**
+ * What people like this person (same sex and age range, else same sex) voted on lately, and what most of them picked
+ * (Alex, Dec 1 2026: suggest questions from what they voted on AND what people like them voted on). Real votes only.
+ */
+async function likeYouVotes(user: User | null): Promise<string[]> {
+  if (!user?.sex || user.sex === "UNDISCLOSED") return [];
+  const since = new Date(Date.now() - 21 * 86400_000).toISOString();
+  const run = async (withAge: boolean) =>
+    db.execute<{ title: string; label_a: string; label_b: string; a: number; b: number }>(sql`
+      SELECT b.title,
+        max(CASE WHEN o.side = 'A' THEN o.label END) AS label_a, max(CASE WHEN o.side = 'B' THEN o.label END) AS label_b,
+        count(DISTINCT v.id) FILTER (WHERE v.side = 'A')::int AS a, count(DISTINCT v.id) FILTER (WHERE v.side = 'B')::int AS b
+      FROM vote v JOIN "user" u ON u.id = v.user_id JOIN battle b ON b.id = v.battle_id JOIN option o ON o.battle_id = b.id
+      WHERE u.sex = ${user.sex} ${withAge && user.ageRange ? sql`AND u.age_range = ${user.ageRange}` : sql``}
+        AND u.id <> ${user.id} AND v.created_at >= ${since} AND COALESCE(v.source, '') <> 'seed'
+        AND b.id NOT LIKE 'ask\\_%' AND b.status IN ('OPEN', 'CLOSED')
+        AND NOT EXISTS (SELECT 1 FROM vote m WHERE m.battle_id = b.id AND m.user_id = ${user.id})
+      GROUP BY b.id, b.title ORDER BY count(DISTINCT v.id) DESC LIMIT 12`);
+  let rows = await run(true);
+  if (rows.length < 4 && user.ageRange) rows = await run(false);
+  return rows.map((r) => {
+    const n = r.a + r.b;
+    const top = r.a >= r.b ? r.label_a : r.label_b;
+    return n ? `${r.title} → most picked "${top}" (${Math.round((Math.max(r.a, r.b) / n) * 100)}%)` : r.title;
+  });
+}
+
 /** What this person took to Pickbot lately: themes (to change the subject), titles and presets (never re-shown). */
 async function pickbotHistory(user: User | null) {
   if (!user) return { themes: [] as string[], titles: [] as string[], presets: new Set<string>() };
@@ -117,7 +144,7 @@ async function pickbotHistory(user: User | null) {
  * Haiku writes today's rounds from their profile ranges, recent votes and what they asked Pickbot, never repeating
  * an earlier day's questions or anything they asked. Cached one row per person per New York day. null = use presets.
  */
-async function aiRounds(user: User, ctx: { day: string; month: number; n: number; rounds: number; known: Record<string, string | null | undefined>; votes: string[]; pickbot: { themes: string[]; titles: string[] } }) {
+async function aiRounds(user: User, ctx: { day: string; month: number; n: number; rounds: number; known: Record<string, string | null | undefined>; votes: string[]; likeYou: string[]; pickbot: { themes: string[]; titles: string[] } }) {
   if (!pickbotConfigured()) return null;
   const [cached] = await db.select().from(askingSuggestions).where(and(eq(askingSuggestions.userId, user.id), eq(askingSuggestions.day, ctx.day)));
   if (cached?.rounds?.length) return cached.rounds;
@@ -143,6 +170,7 @@ async function aiRounds(user: User, ctx: { day: string; month: number; n: number
     profile,
     month,
     recentVotes: ctx.votes,
+    likeYouVotes: ctx.likeYou,
     pickbotTopics: ctx.pickbot.themes.length ? [...new Set(ctx.pickbot.themes)] : [],
     already,
   });
@@ -160,9 +188,12 @@ async function aiRounds(user: User, ctx: { day: string; month: number; n: number
  * The card for this viewer, or null (economy `askingCard` = 0, or nothing left to show). `topic` = the "What's on
  * your mind this week?" answer when the caller has it (that card can refetch via GET /api/asking?topic=…).
  */
-export async function askingFor(v: Viewer, opts: { topic?: AskingTopic | null; now?: Date; ai?: boolean } = {}): Promise<AskingCardData | null> {
+export async function askingFor(
+  v: Viewer,
+  opts: { topic?: AskingTopic | null; now?: Date; ai?: boolean; /** You page: suggestions even when the deck card is off. */ always?: boolean } = {},
+): Promise<AskingCardData | null> {
   const e = await getEconomy();
-  if (!e.askingCard || e.askingAt <= 0) return null;
+  if (!opts.always && (!e.askingCard || e.askingAt <= 0)) return null;
   const now = opts.now ?? new Date();
   const [known, retired, voted, words, access, mind, shown, recent, history] = await Promise.all([
     knownAnswers(v),
@@ -186,6 +217,7 @@ export async function askingFor(v: Viewer, opts: { topic?: AskingTopic | null; n
         rounds: Math.max(1, e.askingRounds),
         known: known as Record<string, string | null | undefined>,
         votes: recent.titles,
+        likeYou: await likeYouVotes(v.user).catch(() => []),
         pickbot: history,
       });
       if (ai?.length)

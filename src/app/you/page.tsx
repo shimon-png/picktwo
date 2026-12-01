@@ -3,7 +3,10 @@ import Link from "next/link";
 import { tasteProfileFor } from "@/server/services/taste-profile";
 import { TasteSection } from "@/components/taste/TasteSection";
 import { ProfileBar } from "@/components/taste/ProfileBar";
-import { PickbotHistory } from "@/components/pickbot/History";
+import { PickbotSuggestions, PickbotSuggestionsSkeleton } from "@/components/pickbot/Suggestions";
+import { tagVotedBy } from "@/server/services/tagging";
+import { Suspense } from "react";
+import { after } from "next/server";
 import { PickbotMark } from "@/components/pickbot/PickbotMark";
 import { answersLeftFor, listThreads, pickbotAccess } from "@/server/services/pickbot";
 import { profileProgressFor } from "@/server/services/profile-progress";
@@ -94,10 +97,12 @@ export default async function YouPage() {
     profileProgressFor({ user, deviceId: null }),
     (async () => {
       if (!(await pickbotAccess(user)).ok) return null;
-      const [left, threads, e] = await Promise.all([answersLeftFor(user), listThreads(user, 5), getEconomy()]);
+      const [left, threads, e] = await Promise.all([answersLeftFor(user), listThreads(user, 100), getEconomy()]);
       return { left, threads, free: e.pickbotFreePerDay };
     })().catch(() => null),
   ]);
+  // Keep the taste wheel current: tag the battles they voted on that still lack taste tags (once each), after the page is sent.
+  after(() => tagVotedBy(user.id).catch(() => 0));
   const reasonCounts = new Map(reasonRows.map((r) => [r.id, r.n]));
   // Pickbot crowd questions are posted under @askedviapickbot: theirs to see here and close the loop on like their own.
   const askedThreads = new Map(
@@ -149,65 +154,30 @@ export default async function YouPage() {
         </div>
       </header>
 
-      <section className="card px-4 py-5">
-        <div className="flex items-baseline gap-2">
-          <Zap className="size-6 self-center fill-pp text-pp" aria-hidden />
-          <span className="font-display text-[44px] leading-none tabular-nums">{user.ppBalance}</span>
-          <span className="text-[15px] text-zinc-600">{t.tier} priority</span>
-        </div>
-        <div className="mt-4 grid grid-cols-3 gap-1.5">
-          {(["Normal", "High", "Top"] as const).map((name, i) => (
-            <div key={name}>
-              <span className="block h-1.5 overflow-hidden rounded-full bg-ink/10" aria-hidden>
-                <span className="block h-full rounded-full bg-accent" style={{ width: `${Math.round(t.segments[i] * 100)}%` }} />
-              </span>
-              <span className={cn("mt-1 block text-xs", t.tier === name ? "text-ink" : "text-ink/50")}>{name}</span>
-            </div>
-          ))}
-        </div>
-        <p className="mt-3 text-[13px] text-ink/70">
-          {t.next ? `${t.toNext} ⚡ to ${t.next}. ` : "You’re at the top. "}Higher priority = shown to more voters, sooner.
-        </p>
-        {openLoops > 0 && (
-          <p className="mt-2 rounded-lg bg-b-soft px-3 py-2 text-[13px] text-b">
-            {openLoops} open loop{openLoops > 1 ? "s" : ""} — your new battles reach fewer voters until you close {openLoops > 1 ? "them" : "it"}.
-          </p>
-        )}
-      </section>
-
-      {progress && !progress.complete && <ProfileBar p={progress} place="you" />}
       {pickbot && (
-        <section className="space-y-2">
-          <div className="flex items-baseline justify-between">
-            <h2 className="text-[22px]">Pickbot</h2>
-            <Link href="/ask" className="text-[13px] text-accent">
-              Ask a question →
-            </Link>
+        <section className="space-y-3" data-testid="you-pickbot">
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="flex items-center gap-2 text-[22px]">
+              <PickbotMark className="size-7" /> Pickbot
+            </h2>
+            {pickbot.threads.length > 0 && (
+              <Link href="/ask/questions" className="text-[13px] text-ink/60 underline-offset-2 hover:underline" data-testid="pickbot-archive">
+                Archive ({pickbot.threads.length})
+              </Link>
+            )}
           </div>
-          {pickbot.left != null && <p className="text-[13px] text-ink/60">Today: {pickbot.left} of {pickbot.free} free answers left</p>}
-          {pickbot.threads.length ? <PickbotHistory rows={pickbot.threads.slice(0, 5)} title="" /> : <p className="text-[13px] text-ink/60">Stuck on a choice? Pickbot answers for you, using your taste profile.</p>}
+          <p className="text-[14px] text-ink/75">Questions people like you are stuck on. Tap one to ask Pickbot.</p>
+          <Suspense fallback={<PickbotSuggestionsSkeleton />}>
+            <PickbotSuggestions user={user} />
+          </Suspense>
+          <Link href="/ask?mine=1" className="btn-cta w-full" data-testid="pickbot-ask">
+            Ask a question
+          </Link>
+          {pickbot.left != null && <p className="text-center text-[12px] text-ink/55">Today: {pickbot.left} of {pickbot.free} free answers left</p>}
         </section>
       )}
+      {progress && !progress.complete && <ProfileBar p={progress} place="you" />}
       {taste && <TasteSection t={taste} />}
-
-      <section>
-        <h2 className="mb-2.5 text-[22px]">Earn ⚡</h2>
-        <ul className="space-y-1.5">
-          {earn.map(([tone, Icon, label, n]) => (
-            <li key={label} className={cn("flex items-center gap-3 rounded-lg px-3 py-2.5", TONE_CLASSES[tone].soft)}>
-              <span className={cn("flex size-7 items-center justify-center rounded-md", TONE_CLASSES[tone].solid)}>
-                <Icon className="size-4" />
-              </span>
-              <span className="flex-1 text-sm text-ink">{label}</span>
-              <span className="text-sm">+{n}</span>
-            </li>
-          ))}
-        </ul>
-        <p className="mt-2 flex items-start gap-1.5 text-xs text-zinc-500">
-          <Lightbulb className="mt-px size-3.5 shrink-0" aria-hidden /> Bonuses: +{e.loopClosedFastBonus} for closing within {e.loopClosedFastHours}h, +{e.outcomeNotePoints} for an outcome note, +
-          {e.ownerHelpfulPoints} when a poster finds your reason helpful, +{e.calledItPoints} when you called it.
-        </p>
-      </section>
 
       <section>
         <div className="mb-2.5 flex items-center justify-between">
@@ -248,6 +218,32 @@ export default async function YouPage() {
               ),
             }))}
           />
+        )}
+      </section>
+
+      <section className="card px-4 py-5">
+        <div className="flex items-baseline gap-2">
+          <Zap className="size-6 self-center fill-pp text-pp" aria-hidden />
+          <span className="font-display text-[44px] leading-none tabular-nums">{user.ppBalance}</span>
+          <span className="text-[15px] text-zinc-600">{t.tier} priority</span>
+        </div>
+        <div className="mt-4 grid grid-cols-3 gap-1.5">
+          {(["Normal", "High", "Top"] as const).map((name, i) => (
+            <div key={name}>
+              <span className="block h-1.5 overflow-hidden rounded-full bg-ink/10" aria-hidden>
+                <span className="block h-full rounded-full bg-accent" style={{ width: `${Math.round(t.segments[i] * 100)}%` }} />
+              </span>
+              <span className={cn("mt-1 block text-xs", t.tier === name ? "text-ink" : "text-ink/50")}>{name}</span>
+            </div>
+          ))}
+        </div>
+        <p className="mt-3 text-[13px] text-ink/70">
+          {t.next ? `${t.toNext} ⚡ to ${t.next}. ` : "You’re at the top. "}Higher priority = shown to more voters, sooner.
+        </p>
+        {openLoops > 0 && (
+          <p className="mt-2 rounded-lg bg-b-soft px-3 py-2 text-[13px] text-b">
+            {openLoops} open loop{openLoops > 1 ? "s" : ""} — your new battles reach fewer voters until you close {openLoops > 1 ? "them" : "it"}.
+          </p>
         )}
       </section>
 
@@ -303,6 +299,25 @@ export default async function YouPage() {
           />
         )}
       </section>
+      <section>
+        <h2 className="mb-2.5 text-[22px]">Earn ⚡</h2>
+        <ul className="space-y-1.5">
+          {earn.map(([tone, Icon, label, n]) => (
+            <li key={label} className={cn("flex items-center gap-3 rounded-lg px-3 py-2.5", TONE_CLASSES[tone].soft)}>
+              <span className={cn("flex size-7 items-center justify-center rounded-md", TONE_CLASSES[tone].solid)}>
+                <Icon className="size-4" />
+              </span>
+              <span className="flex-1 text-sm text-ink">{label}</span>
+              <span className="text-sm">+{n}</span>
+            </li>
+          ))}
+        </ul>
+        <p className="mt-2 flex items-start gap-1.5 text-xs text-zinc-500">
+          <Lightbulb className="mt-px size-3.5 shrink-0" aria-hidden /> Bonuses: +{e.loopClosedFastBonus} for closing within {e.loopClosedFastHours}h, +{e.outcomeNotePoints} for an outcome note, +
+          {e.ownerHelpfulPoints} when a poster finds your reason helpful, +{e.calledItPoints} when you called it.
+        </p>
+      </section>
+
       <section className="card divide-y divide-ink/8 overflow-hidden !bg-white shadow-ring">
         {(
           [

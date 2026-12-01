@@ -1020,3 +1020,28 @@ test("low content moderation: admin pauses a new battle; out of the deck, its pa
   await expect(viewer.getByTestId("paused-banner")).toHaveCount(0);
   for (const c of [gctx, vctx]) await c.close();
 });
+
+test("You page: Pickbot first with suggested questions, lime Ask button, Earn above the menu", async ({ browser }) => {
+  // 10% of accounts are in the Pickbot holdout (stable per account): make a fresh one until it isn't.
+  let p: Page | null = null;
+  for (let i = 0; i < 4 && !p; i++) {
+    const pg = await newUser(browser, `youorder${i}`);
+    await pg.goto("/you");
+    if (await pg.getByTestId("you-pickbot").isVisible()) p = pg;
+  }
+  test.skip(!p, "every account landed in the holdout");
+  const page = p!;
+  const titles = await page.locator("h2").allTextContents();
+  expect(titles[0]).toContain("Pickbot");
+  expect(titles.indexOf("Your taste")).toBeLessThan(titles.indexOf("Your battles"));
+  expect(titles.at(-1)).toContain("Earn");
+  // New questions to ask (fake AI under e2e), not their old ones; a tap fills Pickbot's box.
+  const first = page.getByTestId("pickbot-suggestion").first();
+  await expect(first).toBeVisible();
+  const q = (await first.textContent())!.trim();
+  await expect(page.getByTestId("pickbot-ask")).toHaveClass(/btn-cta/);
+  await expect(page.getByTestId("pickbot-archive")).toHaveCount(0);
+  await first.click();
+  await page.waitForURL(/\/ask\?/);
+  await expect(page.getByLabel("Ask Pickbot")).toHaveValue(q);
+});

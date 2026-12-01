@@ -28,6 +28,7 @@ export function TasteSection({ t }: { t: TasteProfile }) {
         </p>
       ) : (
         <>
+          <p className="-mt-2 text-[12px] text-ink/55" data-testid="taste-live">Updates with every vote · based on {t.votes} vote{t.votes === 1 ? "" : "s"}</p>
           <p className="display text-[26px] leading-tight text-cta">{t.name ?? `${t.axes.length} of 6 traits so far`}</p>
           <div className="flex justify-center text-ink">
             <TasteWheel axes={t.axes} size={230} />

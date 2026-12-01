@@ -140,6 +140,25 @@ export async function tagUntagged(limit = 25, parallel = 5): Promise<{ tagged: n
   return out;
 }
 
+/**
+ * Keep one person's taste profile current (Alex, Dec 1 2026: "your taste should be constantly updated"): tag the
+ * battles they voted on that still lack taste tags, newest votes first, instead of waiting for the hourly run.
+ * Called after the You page renders; each battle is tagged once, so it only moves work earlier.
+ */
+export async function tagVotedBy(userId: string, limit = 10): Promise<number> {
+  if (!taggingEnabled()) return 0;
+  const rows = await db.execute<{ id: string }>(sql`
+    SELECT b.id FROM vote v JOIN battle b ON b.id = v.battle_id
+    WHERE v.user_id = ${userId} AND b.status <> 'DELETED' AND NOT COALESCE(b.tags->'brain' ? 'axes', false)
+    GROUP BY b.id ORDER BY max(v.created_at) DESC LIMIT ${limit}`);
+  let n = 0;
+  for (let i = 0; i < rows.length; i += 5) {
+    const out = await Promise.all(rows.slice(i, i + 5).map((r) => tagBattle(String(r.id))));
+    n += out.filter(Boolean).length;
+  }
+  return n;
+}
+
 export async function taggingStatus(): Promise<{ at: string; tagged: number; failed: number; remaining: number; error?: string | null } | null> {
   const [r] = await db.execute<{ value: never }>(sql`SELECT value FROM app_config WHERE key = 'tagging_status'`);
   return r?.value ?? null;
