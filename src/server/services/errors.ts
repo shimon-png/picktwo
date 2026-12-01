@@ -7,7 +7,8 @@ import { and, eq, gte, sql } from "drizzle-orm";
 import { db } from "../db";
 import { appErrors, errorIssues } from "../db/schema";
 import { alertAdmins } from "./admin-alerts";
-import { SPIKE_WINDOW_MIN, alertReason, alertTitle, cleanMessage, fingerprint, screenOf, type ErrorKind, type ErrorSource } from "@/lib/error-rules";
+import { SPIKE_WINDOW_MIN, alertReason, alertTitle, cleanMessage, fingerprint, isNotOurBug, screenOf, type ErrorKind, type ErrorSource } from "@/lib/error-rules";
+import { explainIssue } from "./error-explain";
 
 export type ErrorInput = {
   source: ErrorSource;
@@ -25,6 +26,8 @@ const KIND_LABEL: Record<ErrorKind, string> = { api: "Request refused", crash: "
 
 export async function recordError(e: ErrorInput): Promise<void> {
   try {
+    // Third-party scripts (wallets, in-app browsers, extensions) and the swear filter are not our bugs.
+    if (isNotOurBug(e.message, typeof e.meta?.stack === "string" ? e.meta.stack : null)) return;
     const message = cleanMessage(e.message);
     const path = screenOf(e.path);
     const fp = fingerprint({ source: e.source, kind: e.kind, code: e.code, message, path });
@@ -67,6 +70,8 @@ export async function recordError(e: ErrorInput): Promise<void> {
       .where(and(eq(appErrors.fingerprint, fp), gte(appErrors.createdAt, since)));
     // Error toasts mirror a server error (already alerted) or a flow answer: they only alert on a spike.
     const reason = alertReason({ isNew: !prev && e.kind !== "toast", status: prev?.status ?? "NEW", lastAlertAt: prev?.lastAlertAt ?? null }, people, now);
+    // A brand-new problem gets its AI explanation right away, so the alert and the Health tab say what to do.
+    if (!prev) await explainIssue(fp).catch(() => null);
     if (!reason) return;
     await db.update(errorIssues).set({ lastAlertAt: now }).where(eq(errorIssues.fingerprint, fp));
     await alertAdmins({

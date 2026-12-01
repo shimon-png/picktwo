@@ -12,7 +12,7 @@ export function isAbusive(text: string | undefined | null): boolean {
 
 export function assertCleanText(...texts: (string | undefined | null)[]) {
   for (const t of texts) {
-    if (isAbusive(t)) throw new AppError("VALIDATION", "Please keep it friendly — that text contains language we don't allow.");
+    if (isAbusive(t)) throw new AppError("BLOCKED_WORDS", "Please keep it friendly — that text contains language we don't allow.");
   }
 }
 
