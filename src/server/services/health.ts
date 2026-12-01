@@ -7,7 +7,7 @@ import { db } from "../db";
 import { appErrors, errorIssues } from "../db/schema";
 import { sendEmail } from "../email";
 import { adminAlertEmail } from "./admin-alerts";
-import { trendBadge } from "@/lib/error-rules";
+import { trendBadge, type IssueExplanation } from "@/lib/error-rules";
 import { appUrl } from "@/lib/utils";
 
 const NY_TODAY = sql`(date_trunc('day', now() AT TIME ZONE 'America/New_York') AT TIME ZONE 'America/New_York')`;
@@ -53,13 +53,13 @@ export async function healthTiles(): Promise<HealthTile[]> {
 
 export type IssueRow = {
   fingerprint: string; title: string; source: string; kind: string; path: string | null; status: string;
-  count: number; firstSeen: string; lastSeen: string; people24h: number; count24h: number;
+  count: number; firstSeen: string; lastSeen: string; people24h: number; count24h: number; explain: IssueExplanation | null;
 };
 
 export async function listIssues(f: { kind?: string; screen?: string; status?: string } = {}): Promise<IssueRow[]> {
   const kinds = f.kind === "crash" ? ["crash", "promise"] : f.kind ? [f.kind] : null;
   const rows = await db.execute<IssueRow & { first_seen: string; last_seen: string; people_24h: number; count_24h: number }>(sql`
-    SELECT i.fingerprint, i.title, i.source, i.kind, i.path, i.status, i.count,
+    SELECT i.fingerprint, i.title, i.source, i.kind, i.path, i.status, i.count, i.explain,
            i.first_seen, i.last_seen,
            coalesce(d.people, 0)::int AS people_24h, coalesce(d.n, 0)::int AS count_24h
     FROM error_issue i
@@ -76,6 +76,7 @@ export async function listIssues(f: { kind?: string; screen?: string; status?: s
   return [...rows].map((r) => ({
     fingerprint: r.fingerprint, title: r.title, source: r.source, kind: r.kind, path: r.path, status: r.status, count: r.count,
     firstSeen: new Date(r.first_seen).toISOString(), lastSeen: new Date(r.last_seen).toISOString(), people24h: r.people_24h, count24h: r.count_24h,
+    explain: (r.explain as IssueExplanation | null) ?? null,
   }));
 }
 

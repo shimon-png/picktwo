@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { alertReason, cleanMessage, fingerprint, isFlowCode, screenOf, shouldRecordServer, trendBadge } from "@/lib/error-rules";
+import { alertReason, cleanMessage, fingerprint, isExpectedBlock, isFlowCode, isNotOurBug, isThirdPartyNoise, parsePriority, priorityRank, ruleExplanation, screenOf, shouldRecordServer, trendBadge } from "@/lib/error-rules";
 
 describe("error rules", () => {
   it("records 5xx and validation, not flow answers", () => {
@@ -48,5 +48,26 @@ describe("error rules", () => {
     expect(trendBadge(2, 0)).toBe("normal");
     expect(trendBadge(6, 2)).toBe("rising");
     expect(trendBadge(30, 3)).toBe("spiking");
+  });
+});
+
+describe("not our bug + explanations", () => {
+  it("spots third-party scripts and the swear filter", () => {
+    expect(isThirdPartyNoise("TypeError: undefined is not an object (evaluating 'window.ethereum.selectedAddress = undefined')")).toBe(true);
+    expect(isThirdPartyNoise("TypeError: Cannot set properties of undefined (setting 'selectedAddress')")).toBe(true);
+    expect(isThirdPartyNoise("Script failed", "at chrome-extension://abc/inject.js:1:2")).toBe(true);
+    expect(isThirdPartyNoise("TypeError: Cannot read properties of undefined (reading 'options')")).toBe(false);
+    expect(isExpectedBlock("Error shown: Please keep it friendly — that text contains language we don't allow.")).toBe(true);
+    expect(isNotOurBug("Request refused: Number must be less than or equal to 3600000")).toBe(false);
+  });
+  it("explains known problems by rule and ranks priorities", () => {
+    const e = ruleExplanation({ title: "Screen crashed: TypeError: undefined is not an object (evaluating 'window.ethereum.selectedAddress = undefined')" });
+    expect(e?.priority).toBe("not_a_bug");
+    expect(e?.what).toMatch(/wallet/);
+    expect(ruleExplanation({ title: "Request refused: Expected string" })).toBeNull();
+    expect(priorityRank("now")).toBeLessThan(priorityRank("soon"));
+    expect(priorityRank(null)).toBeLessThan(priorityRank("later"));
+    expect(priorityRank("later")).toBeLessThan(priorityRank("not_a_bug"));
+    expect(parsePriority("bogus")).toBe("soon");
   });
 });

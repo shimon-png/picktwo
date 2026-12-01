@@ -701,4 +701,6 @@ export const errorIssues = pgTable("error_issue", {
   lastSeen: now("last_seen"),
   fixedAt: ts("fixed_at"),
   lastAlertAt: ts("last_alert_at"),
+  /** AI (or rule) explanation: what it is, why, how to fix, priority (lib/error-rules.ts IssueExplanation). */
+  explain: jsonb("explain"),
 });

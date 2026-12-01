@@ -5,16 +5,15 @@ import { pushConfigured } from "@/server/services/push";
 import { PushButton } from "@/components/app/PushButton";
 import { CLARITY_ID } from "@/lib/marketing";
 import { IssueStatus } from "./IssueStatus";
+import { ExplainAll, IssueCard, PriorityBadge } from "./IssueCard";
+import { explainConfigured } from "@/server/services/error-explain";
+import { priorityRank, type IssueExplanation } from "@/lib/error-rules";
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Health" };
 
 const nyTime = (iso: string) =>
   new Date(iso).toLocaleString("en-US", { timeZone: "America/New_York", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
-const ago = (iso: string) => {
-  const m = Math.round((Date.now() - new Date(iso).getTime()) / 60000);
-  return m < 1 ? "just now" : m < 60 ? `${m} min ago` : m < 48 * 60 ? `${Math.round(m / 60)}h ago` : `${Math.round(m / 1440)}d ago`;
-};
 const BADGE: Record<HealthTile["badge"], { label: string; cls: string }> = {
   normal: { label: "Normal", cls: "bg-green-soft text-green" },
   rising: { label: "Rising", cls: "bg-amber-soft text-amber-700" },
@@ -39,6 +38,15 @@ export default async function HealthPage({ searchParams }: { searchParams: Promi
     sp.issue ? issueDetail(sp.issue) : Promise.resolve(null),
   ]);
   const filtered = !!(sp.kind || sp.screen || sp.status);
+  const aiReady = explainConfigured();
+  // Fix now → Fix soon → not explained yet → Fix later → Not a bug; Fixed ones last; then most people in 24h.
+  const sorted = [...issues].sort(
+    (a, b) =>
+      Number(a.status === "FIXED") - Number(b.status === "FIXED") ||
+      priorityRank(a.explain?.priority) - priorityRank(b.explain?.priority) ||
+      b.people24h - a.people24h ||
+      b.lastSeen.localeCompare(a.lastSeen),
+  );
   return (
     <div className="space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -57,6 +65,38 @@ export default async function HealthPage({ searchParams }: { searchParams: Promi
           )}
         </div>
       </div>
+
+      <section className="space-y-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 className="text-[22px]">Errors to fix</h3>
+            <p className="text-xs text-zinc-500">Most urgent first. Tap one to see what it is, how to fix it and how urgent it is.</p>
+          </div>
+          <div className="flex flex-wrap items-center gap-1 text-xs">
+            {aiReady && !sp.status ? <ExplainAll missing={sorted.filter((i) => !i.explain).length} /> : null}
+            {[
+              ["All", "/admin/health"],
+              ["Requests refused", "/admin/health?kind=api"],
+              ["Crashes", "/admin/health?kind=crash"],
+              ["Error messages", "/admin/health?kind=toast"],
+              ["Failed requests", "/admin/health?kind=fetch"],
+              ["Fixed", "/admin/health?status=FIXED"],
+              ["Ignored", "/admin/health?status=IGNORE"],
+            ].map(([label, href]) => (
+              <Link key={href} href={href} className="chip !py-0.5">{label}</Link>
+            ))}
+          </div>
+        </div>
+        {sorted.length === 0 ? (
+          <p className="card p-4 text-sm text-zinc-500">{filtered ? "Nothing here." : "No errors captured yet. They show up here as soon as someone hits one."}</p>
+        ) : (
+          <div className="space-y-2">
+            {sorted.map((i) => (
+              <IssueCard key={i.fingerprint} issue={i} aiReady={aiReady} />
+            ))}
+          </div>
+        )}
+      </section>
 
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
         {tiles.map((t) => {
@@ -93,7 +133,13 @@ export default async function HealthPage({ searchParams }: { searchParams: Promi
               <div className="text-xs text-zinc-500">
                 {KIND[detail.issue.kind] ?? detail.issue.kind} · {detail.issue.path || "—"} · {detail.issue.count} times · first {nyTime(detail.issue.firstSeen.toISOString())}
               </div>
-              <h3 className="font-sans text-base font-semibold">{detail.issue.title}</h3>
+              <h3 className="flex flex-wrap items-center gap-2 font-sans text-base font-semibold">
+                <PriorityBadge p={(detail.issue.explain as IssueExplanation | null)?.priority} />
+                {detail.issue.title}
+              </h3>
+              {(detail.issue.explain as IssueExplanation | null)?.fix ? (
+                <p className="mt-1 text-sm text-zinc-600"><b>How to fix:</b> {(detail.issue.explain as IssueExplanation).fix}</p>
+              ) : null}
             </div>
             <div className="flex items-center gap-2">
               <IssueStatus fingerprint={detail.issue.fingerprint} status={detail.issue.status} />
@@ -133,52 +179,6 @@ export default async function HealthPage({ searchParams }: { searchParams: Promi
           )}
         </section>
       )}
-
-      <section className="card space-y-2 p-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="text-[22px]">Top problems</h3>
-          <div className="flex flex-wrap gap-1 text-xs">
-            {[
-              ["All", "/admin/health"],
-              ["Requests refused", "/admin/health?kind=api"],
-              ["Crashes", "/admin/health?kind=crash"],
-              ["Error messages", "/admin/health?kind=toast"],
-              ["Failed requests", "/admin/health?kind=fetch"],
-              ["Fixed", "/admin/health?status=FIXED"],
-              ["Ignored", "/admin/health?status=IGNORE"],
-            ].map(([label, href]) => (
-              <Link key={href} href={href} className="chip !py-0.5">{label}</Link>
-            ))}
-          </div>
-        </div>
-        {issues.length === 0 ? (
-          <p className="text-sm text-zinc-500">{filtered ? "Nothing here." : "No errors captured yet. They show up here as soon as someone hits one."}</p>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm [&_th]:whitespace-nowrap [&_th]:pr-3">
-              <thead className="text-left text-xs text-zinc-500">
-                <tr><th className="py-1">Problem</th><th>Screen</th><th className="text-right">People 24h</th><th className="text-right">Times 24h</th><th className="text-right">All time</th><th>Last seen</th><th>Status</th></tr>
-              </thead>
-              <tbody>
-                {issues.map((i) => (
-                  <tr key={i.fingerprint} className="border-t border-ink/5 align-top">
-                    <td className="max-w-[28rem] py-1.5 pr-2">
-                      <Link href={`/admin/health?issue=${i.fingerprint}`} className="font-medium underline-offset-2 hover:underline">{i.title}</Link>
-                      <div className="text-[11px] text-zinc-500">{i.source === "server" ? "Server" : "Browser"} · first {nyTime(i.firstSeen)}</div>
-                    </td>
-                    <td className="pr-2 text-xs">{i.path || "—"}</td>
-                    <td className="pr-2 text-right font-semibold">{i.people24h}</td>
-                    <td className="pr-2 text-right">{i.count24h}</td>
-                    <td className="pr-2 text-right">{i.count}</td>
-                    <td className="pr-2 whitespace-nowrap text-xs">{ago(i.lastSeen)}</td>
-                    <td><IssueStatus fingerprint={i.fingerprint} status={i.status} /></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
 
       <div className="grid gap-4 md:grid-cols-2">
         <section className="card space-y-2 p-4">
