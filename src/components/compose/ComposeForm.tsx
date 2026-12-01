@@ -146,8 +146,9 @@ export function ComposeForm({
     }
   }
 
+  // Fills the screen, but grows and scrolls on short screens instead of squeezing the options on top of each other.
   return (
-    <div className="-mx-4 -mt-2 flex h-dvh flex-col px-4 pb-[max(1rem,env(safe-area-inset-bottom))] md:h-[calc(100dvh-1rem)]">
+    <div className="-mx-4 -mt-2 flex min-h-dvh flex-col px-4 pb-[max(1rem,env(safe-area-inset-bottom))] md:min-h-[calc(100dvh-1rem)]">
       <div className="flex h-12 shrink-0 items-center">
         <Link href="/vote" className="-ml-2 rounded-lg p-2 text-ink hover:bg-surface" aria-label="Close">
           <X className="size-5" />
@@ -176,7 +177,7 @@ export function ComposeForm({
       </div>
 
       <p className="mt-4 shrink-0 text-[15px] text-ink">What are you deciding between?</p>
-      <div className="mt-1.5 flex min-h-0 flex-1 flex-col gap-3">
+      <div className="mt-1.5 flex flex-1 flex-col gap-3">
         {/* Keyed on `loaded` so each editor re-derives its mode (photo / link / name) from the restored draft. */}
         <OptionEditor key={`a${loaded}`} side="A" value={a} onChange={setA} />
         <OptionEditor key={`b${loaded}`} side="B" value={b} onChange={setB} />
