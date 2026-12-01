@@ -386,6 +386,13 @@
       "when": 1796100585854,
       "tag": "0054_battle_paused",
       "breakpoints": true
+    },
+    {
+      "idx": 55,
+      "version": "7",
+      "when": 1796135550548,
+      "tag": "0055_mark_fixed_dec1",
+      "breakpoints": true
     }
   ]
 }
