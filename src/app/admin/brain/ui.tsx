@@ -138,6 +138,18 @@ export function Ratio({ now, prev }: { now: number | null; prev?: number | null 
   );
 }
 
+/** "5.2% +1.1 pt": a rate with its change from the day before, in percentage points. */
+export function Rate({ now, prev }: { now: number | null; prev?: number | null }) {
+  if (now == null) return <>—</>;
+  const d = prev == null ? 0 : Math.round((now - prev) * 1000) / 10;
+  return (
+    <>
+      {(100 * now).toFixed(1)}%
+      {d !== 0 && <span className={`ml-1 text-[11px] ${d > 0 ? "text-green" : "text-b"}`}>{d > 0 ? `+${d.toFixed(1)}` : `−${(-d).toFixed(1)}`} pt</span>}
+    </>
+  );
+}
+
 /** Deck position bucket label (skip-stats) → position range for the cards list. */
 export const POS_RANGE: Record<string, string> = { "1": "1-1", "2–5": "2-5", "6–10": "6-10", "11–20": "11-20", "21+": "21-99999" };
 /** "Where votes were made" place label (brain.ts) → vote.source for the votes list. */
