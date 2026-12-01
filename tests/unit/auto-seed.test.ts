@@ -135,6 +135,7 @@ describe("real people's battles first", () => {
     expect(isHumanBattle({ id: "abc", authorHasEmail: false, pickbot: true })).toBe(true);
     expect(isHumanBattle({ id: "seed_auto_x", authorHasEmail: false })).toBe(false);
     expect(isHumanBattle({ id: "abc", authorHasEmail: false })).toBe(false);
+    expect(isHumanBattle({ id: "abc", authorHasEmail: false, guest: true })).toBe(true);
   });
   it("orders featured, then human, then seed, whatever the score", () => {
     const row = (id: string, featured: boolean, human: boolean) => ({ id, featured, human, categoryId: "other", authorId: id });

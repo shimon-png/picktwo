@@ -111,9 +111,10 @@ export function watchedRank(voters: number, rank: number): number | null {
 // ---------- deck order ----------
 
 /** A battle a real person posted (incl. Pickbot crowd questions), as opposed to seed content. */
-export function isHumanBattle(b: { id: string; authorHasEmail: boolean; pickbot?: boolean }): boolean {
+export function isHumanBattle(b: { id: string; authorHasEmail: boolean; pickbot?: boolean; guest?: boolean }): boolean {
   if (b.id.startsWith("seed_")) return false;
-  return b.authorHasEmail || !!b.pickbot;
+  // A guest's anonymous post (post-to-keep-voting wall) has no email but is a real person's question (Shimon, Dec 1).
+  return b.authorHasEmail || !!b.pickbot || !!b.guest;
 }
 
 // ---------- writing quality ----------
