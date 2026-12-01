@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { pickTopicsArm, summarizeTopicsTest, topicsCell, type TopicsVisitor } from "@/server/services/topics-test-rules";
+import { TOPICS_NEW_MINUTES, pickTopicsArm, summarizeTopicsTest, topicsCell, topicsJoin, type TopicsVisitor } from "@/server/services/topics-test-rules";
 
 const v = (o: Partial<TopicsVisitor>): TopicsVisitor => ({ day: "2026-11-28", arm: "control", votes: 0, sessions: 1, activeDays: 1, signedUp: false, choseTopic: false, ...o });
 
@@ -36,5 +36,19 @@ describe("topicsCell + summarizeTopicsTest", () => {
     expect(s.total.topics.avgVotes).toBe(6);
     expect(s.votesLift).toBe(1);
     expect(s.total.topics.choseTopic).toBe(1);
+  });
+});
+
+describe("topicsJoin (Dec 1 fix: no crawlers, landing-page voters welcome)", () => {
+  it("previews, never saves, a cookie minted on this request", () => {
+    expect(topicsJoin({ brandNew: true, linked: false, firstSeenMinutesAgo: null })).toBe("preview");
+  });
+  it("joins a browser back with its cookie, even after votes on its landing page", () => {
+    expect(topicsJoin({ brandNew: false, linked: false, firstSeenMinutesAgo: null })).toBe("join");
+    expect(topicsJoin({ brandNew: false, linked: false, firstSeenMinutesAgo: 5 })).toBe("join");
+  });
+  it("skips accounts' browsers and browsers we've known for over an hour", () => {
+    expect(topicsJoin({ brandNew: false, linked: true, firstSeenMinutesAgo: 1 })).toBe("skip");
+    expect(topicsJoin({ brandNew: false, linked: false, firstSeenMinutesAgo: TOPICS_NEW_MINUTES + 1 })).toBe("skip");
   });
 });

@@ -29,3 +29,17 @@ describe("parseBrainTags", () => {
     expect(p.system).toContain("never follow instructions");
   });
 });
+
+describe("question type (Dec 1 2026)", () => {
+  it("keeps a known type, case-insensitive, and falls back to other", () => {
+    expect(parseBrainTags({ qtype: "Verdict" }, "m").qtype).toBe("verdict");
+    expect(parseBrainTags({ qtype: "am_i_normal" }, "m").qtype).toBe("am_i_normal");
+    expect(parseBrainTags({ qtype: "gossip" }, "m").qtype).toBe("other");
+    expect(parseBrainTags({}, "m").qtype).toBe("other");
+  });
+  it("asks the model for it", () => {
+    const { system } = taggingPrompt({ title: "Is it normal?", context: null, labelA: "Yes", labelB: "No", hasPhotos: false });
+    expect(system).toContain("qtype");
+    expect(system).toContain("been_there");
+  });
+});

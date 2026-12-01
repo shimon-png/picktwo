@@ -19,6 +19,26 @@ export function pickTopicsArm(unitId: string, pct: number): TopicsArm {
   return hashUnit(`topics:${unitId}`) < pct / 100 ? "topics" : "control";
 }
 
+/**
+ * Fix (Dec 1 2026): the first version enrolled every request without a cookie (crawlers, X link previews, prefetches
+ * mint a fresh device id on every hit and never vote), and turned away real people who voted on the battle page they
+ * landed on before opening the deck. Now a browser joins when it comes back with its cookie, isn't linked to an
+ * account, and we first saw it within TOPICS_NEW_MINUTES (votes on the landing page are fine).
+ */
+export const TOPICS_NEW_MINUTES = 60;
+
+export type TopicsJoin = "join" | "preview" | "skip";
+
+/**
+ * join = save the group now; preview = show the group this browser will get but don't save it yet (its cookie was
+ * minted on this request); skip = keep the old deck, not in the test.
+ */
+export function topicsJoin(input: { brandNew: boolean; linked: boolean; firstSeenMinutesAgo: number | null }): TopicsJoin {
+  if (input.linked) return "skip";
+  if (input.firstSeenMinutesAgo != null && input.firstSeenMinutesAgo > TOPICS_NEW_MINUTES) return "skip";
+  return input.brandNew ? "preview" : "join";
+}
+
 export type TopicsVisitor = {
   day: string;
   arm: TopicsArm;

@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { creatorStats, type CreatorStats } from "@/server/services/creators";
+import { questionTypeStats } from "@/server/services/question-types";
 import { trend, type GroupSummary } from "@/server/services/creators-rules";
 import { Rows, Section, ShowMore, pct, type TabProps } from "../ui";
 
@@ -71,7 +72,34 @@ export async function CreatorsTab({ view }: TabProps) {
           </ShowMore>
         )}
       </Section>
+      <QuestionTypes view={view} />
     </>
+  );
+}
+
+/**
+ * What kind of questions do people ask? (Dec 1 2026, strategy doc experiment #1.) The crowd should win where the
+ * answer IS other people: am I normal, been there, verdicts, taste. "Facts / how-to" is where AI wins.
+ */
+async function QuestionTypes({ view }: { view: TabProps["view"] }) {
+  const q = await questionTypeStats(view);
+  return (
+    <Section
+      title="What kind of questions do people ask?"
+      note={`Real people's battles (incl. guests' anonymous posts and Pickbot crowd questions), sorted by the AI's question type. Share = share of all tagged asks since the clean start; Last 7 days = share of this week's asks. Avg votes = real votes each ask got.${q.untagged ? ` ${q.untagged} ask${q.untagged > 1 ? "s are" : " is"} still waiting for the AI tag (it runs hourly).` : ""}`}
+    >
+      <Rows
+        head={["Question type", "Asks", "Share", "Last 7 days", "Avg votes", "Top themes"]}
+        rows={q.lines.map((l) => [
+          l.label,
+          l.asks,
+          pct(l.asks, q.total),
+          `${l.recent} (${pct(l.recent, q.recentTotal)})`,
+          l.avgVotes.toFixed(1),
+          <span key="t" className="text-xs text-zinc-500">{l.topThemes.map((t) => `${t.theme.replace(/_/g, " ")} ${t.asks}`).join(" · ")}</span>,
+        ])}
+      />
+    </Section>
   );
 }
 

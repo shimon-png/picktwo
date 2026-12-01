@@ -1,4 +1,4 @@
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { eq } from "drizzle-orm";
 import { cache } from "react";
 import { createHash } from "node:crypto";
@@ -22,6 +22,11 @@ export const getCurrentUser = cache(async (): Promise<User | null> => {
 export async function getDeviceId(): Promise<string | null> {
   const c = await cookies();
   return c.get(DEVICE_COOKIE)?.value ?? null;
+}
+
+/** True when middleware minted this request's device id just now (no cookie came in). See middleware.ts. */
+export async function deviceIsBrandNew(): Promise<boolean> {
+  return (await headers()).get("x-pt-new-device") === "1";
 }
 
 export async function getViewer() {
