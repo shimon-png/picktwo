@@ -220,6 +220,10 @@ body {
 .qtile-4 { background: linear-gradient(160deg, #fff09a, #ffcf3f); }
 .qtile-5 { background: linear-gradient(160deg, #d9ccff, #a991ff); }
 .qtile-6 { background: linear-gradient(160deg, #ffc9a8, #ff9763); }
+/* You → Pickbot suggestions (Alex, Dec 1): same candy colours, toned down so a stack of four doesn't shout. */
+.qtile-soft { font-weight: 500; box-shadow: none; filter: saturate(0.4) brightness(1.06); }
+.qtile-soft:hover { filter: saturate(0.55) brightness(1.06); }
+.qtile-soft:active { box-shadow: none; }
 .qtile-quiet {
   color: var(--color-ink); font-weight: 500;
   background: color-mix(in oklab, var(--color-ink) 9%, transparent);

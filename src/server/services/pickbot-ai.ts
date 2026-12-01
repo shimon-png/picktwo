@@ -308,7 +308,7 @@ Return JSON: {"questions": [...]} with exactly the number asked for.
 Each question:
 - 40 to 120 characters, one sentence or two short ones, ends with "?". Usually two clear options ("Stay or move?", "Text again or wait?").
 - Sounds like a real person typing, not an ad or a headline. No emoji, no names, no brands, no links.
-- Fits the person: their age range, sex, relationship, kids, home and work when given, the season, and what they've been voting on lately.
+- Fits the person: their age range, sex, relationship, kids, home and work when given, the season, what they've been voting on lately, and what people like them have been voting on (similar dilemmas they'd likely face too).
 - Weigh heavily toward what people are most worried about this year: money and affordability (rent, groceries, debt, saving), the economy, job security, layoffs and AI taking jobs, and political differences in families (e.g. a parent who votes the other way, whether to invite them, how to keep the peace). Mix in a little everyday life (dating, friends, family) so it doesn't feel heavy.
 - Never repeats or rewords anything in "Already asked or shown". Change the subject away from what they already asked Pickbot.
 - Vary the topics: no two questions about the same thing.
@@ -321,6 +321,8 @@ export async function writeAskingQuestions(input: {
   profile: Record<string, string | null | undefined>;
   month: string;
   recentVotes: string[];
+  /** What people like them (same sex × age) voted on lately and what most picked. */
+  likeYouVotes?: string[];
   pickbotTopics: string[];
   already: string[];
 }): Promise<{ questions: unknown; stats: CallStats | null }> {
@@ -353,6 +355,7 @@ export async function writeAskingQuestions(input: {
     `Month: ${input.month}`,
     profile ? `About them (ranges only):\n${profile}` : "About them: not much yet.",
     input.recentVotes.length ? `Battles they voted on lately (and what they picked):\n- ${input.recentVotes.join("\n- ")}` : "",
+    input.likeYouVotes?.length ? `What people like them (same sex and age range) voted on lately, and what most picked:\n- ${input.likeYouVotes.join("\n- ")}` : "",
     input.pickbotTopics.length ? `What they already asked Pickbot about (change the subject):\n- ${input.pickbotTopics.join("\n- ")}` : "",
     input.already.length ? `Already asked or shown (never repeat):\n- ${input.already.join("\n- ")}` : "",
   ]

@@ -1021,6 +1021,35 @@ test("low content moderation: admin pauses a new battle; out of the deck, its pa
   for (const c of [gctx, vctx]) await c.close();
 });
 
+test("You page: Pickbot first with suggested questions, lime Ask button, Earn above the menu", async ({ browser }) => {
+  // 10% of accounts are in the Pickbot holdout (stable per account): make a fresh one until it isn't.
+  let p: Page | null = null;
+  for (let i = 0; i < 4 && !p; i++) {
+    const pg = await newUser(browser, `youorder${i}`);
+    await pg.goto("/you");
+    if (await pg.getByTestId("you-pickbot").waitFor({ timeout: 8000 }).then(() => true, () => false)) p = pg;
+  }
+  test.skip(!p, "every account landed in the holdout");
+  const page = p!;
+  const titles = await page.locator("h2").allTextContents();
+  expect(titles[0]).toContain("Pickbot");
+  expect(titles.indexOf("Your taste")).toBeLessThan(titles.indexOf("Your battles"));
+  expect(titles.at(-1)).toContain("Earn");
+  // Earn sits below the menu list, the last thing above the tab bar.
+  const earnTop = await page.getByRole("heading", { name: "Earn ⚡" }).evaluate((e) => e.getBoundingClientRect().top);
+  const menuTop = await page.getByRole("link", { name: "Settings" }).evaluate((e) => e.getBoundingClientRect().top);
+  expect(earnTop).toBeGreaterThan(menuTop);
+  // New questions to ask (fake AI under e2e), not their old ones; a tap fills Pickbot's box.
+  const first = page.getByTestId("pickbot-suggestion").first();
+  await expect(first).toBeVisible();
+  const q = (await first.textContent())!.trim();
+  await expect(page.getByTestId("pickbot-ask")).toHaveClass(/btn-cta/);
+  await expect(page.getByTestId("pickbot-archive")).toHaveCount(0);
+  await first.click();
+  await page.waitForURL(/\/ask\?/);
+  await expect(page.getByLabel("Ask Pickbot")).toHaveValue(q);
+});
+
 test("closing the loop goes straight on to the next ended battle, then back to You", async ({ browser }) => {
   const poster = await newUser(browser, "chainloop");
   const slugs: string[] = [];
