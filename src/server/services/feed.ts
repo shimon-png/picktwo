@@ -66,6 +66,7 @@ export async function getDeck(
       authorKidAges: users.kidAges,
       authorPP: users.ppBalance,
       authorHasEmail: sql<boolean>`${users.email} IS NOT NULL`,
+      authorIsGuest: sql<boolean>`${users.guestDeviceId} IS NOT NULL`,
       oChosen: outcomes.chosen,
       oThumb: outcomes.thumb,
       oNote: outcomes.note,
@@ -92,7 +93,7 @@ export async function getDeck(
     )
     // Real people's battles first, so the 500 cap never cuts one off when there's lots of seed content.
     .orderBy(
-      sql`CASE WHEN ${battles.id} NOT LIKE 'seed\_%' AND (${users.email} IS NOT NULL OR COALESCE((${battles.tags}->>'pickbot')::boolean, false)) THEN 0 ELSE 1 END`,
+      sql`CASE WHEN ${battles.id} NOT LIKE 'seed\_%' AND (${users.email} IS NOT NULL OR ${users.guestDeviceId} IS NOT NULL OR COALESCE((${battles.tags}->>'pickbot')::boolean, false)) THEN 0 ELSE 1 END`,
       desc(battles.createdAt),
     )
     .limit(500);
@@ -163,7 +164,7 @@ export async function getDeck(
     const score = engaged * skipFactor(d?.votes ?? 0, d?.skips ?? 0, avgPick, sWeight) * onMind * hotFactor(hot.get(r.b.id) ?? 0, economy.hotBoost) * fill
       * genericFactor(isGenericPhoto({ title: r.b.title, context: r.b.context, photos: Number(r.photos) || 0 }), economy.genericPhotoPenalty);
     const featured = !!r.b.tags?.featured;
-    const human = isHumanBattle({ id: r.b.id, authorHasEmail: !!r.authorHasEmail, pickbot: r.b.tags?.pickbot });
+    const human = isHumanBattle({ id: r.b.id, authorHasEmail: !!r.authorHasEmail, pickbot: r.b.tags?.pickbot, guest: !!r.authorIsGuest });
     return { row: r, score, categoryId: r.b.categoryId, authorId: r.b.authorId, featured, human, fill: fill > 1, pf, openLoops: loops.get(r.b.authorId) ?? 0 };
   });
   // Featured battles (battle.tags.featured) go first for everyone who hasn't voted on them yet; then every battle a
