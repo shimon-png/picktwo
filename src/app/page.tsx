@@ -93,9 +93,9 @@ export default async function HomePage() {
         )}
         {/* The headline is a tap target too: straight into posting a battle (Alex, Dec 1). */}
         <h1 className="display mx-auto mt-5 max-w-md text-[44px] sm:text-[52px]">
-          <Link href="/signin?callbackUrl=/post" data-track="hero_title" className="transition active:opacity-70">
+          <Link href="/signin?callbackUrl=/post" data-track="hero_title">
             Can’t decide?{" "}
-            <em className="text-b underline decoration-b/30 decoration-2 underline-offset-[6px]">Ask people like you.</em>
+            <em className="text-b">Ask people like you.</em>
           </Link>
         </h1>
         <p className="mx-auto mt-4 max-w-sm text-[17px] leading-relaxed text-zinc-600">
