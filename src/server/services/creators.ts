@@ -14,7 +14,8 @@ const nyDay = (col: ReturnType<typeof sql>) => sql`to_char((${col} AT TIME ZONE 
  * A guest's anonymous post (post-to-keep-voting wall) counts for their browser, or the account it was linked to.
  * Pickbot crowd questions (posted as @askedviapickbot) count once, as the asker's Pickbot question.
  */
-export async function creatorStats(view: BrainView) {
+/** One row per person × New York day (votes, visited, battles posted, Pickbot questions), Clean/All scope. */
+export async function personDayRows(view: BrainView): Promise<DayRow[]> {
   const scope = await brainScope(view, 3650);
   const { since, ev, vt, bt } = scope;
   const rows = await db.execute<{ who: string; day: string; votes: number; active: boolean; posts: number; asks: number; questions: number }>(sql`
@@ -52,7 +53,11 @@ export async function creatorStats(view: BrainView) {
     LEFT JOIN p ON p.who = k.who AND p.day = k.day
     LEFT JOIN a ON a.who = k.who AND a.day = k.day
     WHERE k.who IS NOT NULL`);
-  const dayRows: DayRow[] = [...rows];
+  return [...rows];
+}
+
+export async function creatorStats(view: BrainView) {
+  const dayRows = await personDayRows(view);
   const today = nyDayOf(new Date());
   const all = people(dayRows, today);
   const creators = all.filter((p) => p.creator);

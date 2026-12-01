@@ -157,6 +157,7 @@ export function BattleClient({ initial, signedIn, shareUrl, source = "link" }: {
       )}
 
       {v.outcome && <OutcomeBanner v={v} leader={leader} />}
+      {v.paused && <PausedBanner v={v} />}
 
       <header className="space-y-2">
         <div className="flex flex-wrap items-center gap-1.5">
@@ -164,6 +165,8 @@ export function BattleClient({ initial, signedIn, shareUrl, source = "link" }: {
             <span className="tag bg-accent-900 text-accent">
               <span className="size-1.5 rounded-full bg-accent" aria-hidden /> Live · {timeLeft(v.deadline)}
             </span>
+          ) : v.paused ? (
+            <span className="tag bg-[#ffcf3f] font-semibold text-[#15112b]">Paused</span>
           ) : v.outcome ? (
             <span className="tag bg-violet-soft text-violet">Closed · picked {chosenLabel}</span>
           ) : (
@@ -285,6 +288,8 @@ export function BattleClient({ initial, signedIn, shareUrl, source = "link" }: {
             </>
           ) : v.isOpen && !v.isOwner && !v.askerThreadId ? (
             "Tap to vote — results appear after you pick"
+          ) : v.paused ? (
+            "Paused due to not enough content."
           ) : !v.isOpen && !v.isOwner ? (
             "Voting has closed. Results are only shown to people who voted."
           ) : null}
@@ -565,6 +570,44 @@ function EditForm({ v, onDone }: { v: V; onDone: () => void }) {
           Cancel
         </button>
       </div>
+    </div>
+  );
+}
+
+/**
+ * Low content moderation (Shimon, Dec 1 2026): an admin paused this battle. Everyone sees why; the poster can
+ * relaunch it as a new battle with more details (the composer opens with this one filled in).
+ */
+function PausedBanner({ v }: { v: NonNullable<BattleView> }) {
+  function relaunch() {
+    const opt = (o: NonNullable<BattleView>["options"]["A"]) => ({
+      label: o.label,
+      ...(o.imageUrl ? { imageUrl: o.imageUrl } : {}),
+      ...(o.url ? { url: o.url, urlTitle: o.urlTitle ?? undefined, urlImage: o.urlImage ?? undefined } : {}),
+    });
+    try {
+      localStorage.setItem(
+        "pt:draft",
+        JSON.stringify({ a: opt(v.options.A), b: opt(v.options.B), context: v.context ?? "", title: v.title, titleEdited: true, visibility: v.visibility, anon: v.anon }),
+      );
+    } catch {}
+    window.location.assign("/post");
+  }
+  return (
+    <div className="qtile qtile-4 !block rounded-[16px] p-4 !text-left" role="status" data-testid="paused-banner">
+      <p className="text-[15px] font-semibold">Paused due to not enough content</p>
+      {v.isOwner ? (
+        <>
+          <p className="mt-1 text-[14px] font-normal">
+            Voters didn&rsquo;t have enough to make a decision. Add a few details or photos and relaunch it to get more votes.
+          </p>
+          <button type="button" className="btn-primary mt-3 !py-2 text-[14px]" onClick={relaunch}>
+            Add details and relaunch
+          </button>
+        </>
+      ) : (
+        <p className="mt-1 text-[14px] font-normal">Voting is paused until the poster adds more details.</p>
+      )}
     </div>
   );
 }

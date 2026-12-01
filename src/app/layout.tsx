@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { PostGateWall } from "@/components/battle/PostGate";
+import { PausedNotice } from "@/components/battle/PausedNotice";
 import Link from "next/link";
 import "@fontsource-variable/inter";
 import "@fontsource/instrument-serif/400.css";
@@ -101,6 +102,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
         <Nav ask={ask} />
         <Toaster />
         <PostGateWall />
+        <PausedNotice signedIn={!!user} />
         <XPixel />
         {CLARITY_ID ? <Clarity id={CLARITY_ID} who={clarityWho(user?.id, deviceId)} signedIn={!!user} /> : null}
         <Analytics />

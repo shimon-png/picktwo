@@ -46,6 +46,7 @@ export type EmailData = {
     tierLine: string;
   };
   dm_request: { name: string; handle: string };
+  battle_paused: { title: string; slug: string };
 };
 
 const WHY: Record<EmailGroup, string> = {
@@ -112,6 +113,10 @@ async function render<K extends EmailKind>(kind: K, d: EmailData[K]): Promise<T.
     case "pickbot_results": {
       const x = d as EmailData["pickbot_results"];
       return T.pickbotResults({ ...x, url: link(`/ask/${x.threadId}`) });
+    }
+    case "battle_paused": {
+      const x = d as EmailData["battle_paused"];
+      return T.battlePaused({ title: x.title, url: link(`/b/${x.slug}`) });
     }
     case "dm_request": {
       const x = d as EmailData["dm_request"];

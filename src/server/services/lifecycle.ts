@@ -141,7 +141,7 @@ async function resultsIn(now: Date) {
         isNull(outcomes.id),
         lt(battles.deadline, now),
         gt(battles.deadline, new Date(now.getTime() - 48 * 3600_000)),
-        notInArray(battles.status, ["DELETED", "HIDDEN"]),
+        notInArray(battles.status, ["DELETED", "HIDDEN", "PAUSED"]),
         gt(sql`${battles.votesA} + ${battles.votesB}`, 0),
       ),
     )
@@ -171,7 +171,7 @@ async function queueFinalResults(now: Date) {
         isNull(outcomes.id),
         lt(battles.deadline, now),
         gt(battles.deadline, new Date(now.getTime() - 6 * 3600_000)),
-        notInArray(battles.status, ["DELETED", "HIDDEN"]),
+        notInArray(battles.status, ["DELETED", "HIDDEN", "PAUSED"]),
         gte(sql`${battles.votesA} + ${battles.votesB}`, e.finalResultsMinVotes),
       ),
     )

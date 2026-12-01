@@ -16,7 +16,8 @@ export type EmailKind =
   | "tier_up" // E10
   | "weekly" // E12
   | "dm_request" // someone who follows you wants to message you
-  | "pickbot_results"; // the crowd answered your Pickbot question
+  | "pickbot_results" // the crowd answered your Pickbot question
+  | "battle_paused"; // an admin paused the battle for not enough content (low content moderation)
 
 type KindMeta = {
   group: EmailGroup;
@@ -41,6 +42,7 @@ export const EMAIL_KINDS: Record<EmailKind, KindMeta> = {
   weekly: { group: "weekly", engagement: true, commercial: true, ignoresQuietHours: false },
   dm_request: { group: "messages", engagement: false, commercial: false, ignoresQuietHours: false },
   pickbot_results: { group: "battles", engagement: false, commercial: false, ignoresQuietHours: false },
+  battle_paused: { group: "battles", engagement: false, commercial: false, ignoresQuietHours: false },
 };
 
 export const EMAIL_GROUP_LABELS: Record<Exclude<EmailGroup, "always">, { label: string; desc: string }> = {

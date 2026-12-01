@@ -178,23 +178,39 @@ function useFitText(key: string) {
     const b = box.current;
     const i = inner.current;
     if (!b || !i) return;
-    const fit = () => {
+    // Flicker fix (Shimon, Dec 1 2026): on iPhone Safari the text flipped between full size and the smallest size
+    // many times a second. Re-fitting is now loop-proof: it only runs when the box really changed size (2px+), never
+    // on a box that isn't laid out yet (Safari can report ~0 mid-layout), at most once per frame, and the "More" bar
+    // floats over the card so showing it can't resize the box and start another round.
+    let last = { w: -1, h: -1 };
+    let frame = 0;
+    const fit = (force = false) => {
+      const w = b.clientWidth;
+      const h = b.clientHeight;
+      if (w < 24 || h < 24) return;
+      if (!force && Math.abs(w - last.w) < 2 && Math.abs(h - last.h) < 2) return;
+      last = { w, h };
       let f = 1;
       b.style.setProperty("--fit", "1");
       // Too tall, or a single word wider than the card (words never break mid-word).
-      const tooBig = () =>
-        i.offsetHeight > b.clientHeight + 1 || i.scrollWidth > i.clientWidth + 1;
+      const tooBig = () => i.offsetHeight > h + 1 || i.scrollWidth > i.clientWidth + 2;
       while (f > MIN_FIT && tooBig()) {
         f = Math.max(MIN_FIT, f - 0.05);
         b.style.setProperty("--fit", f.toFixed(2));
       }
       setOverflow(tooBig());
     };
-    fit();
-    const ro = new ResizeObserver(fit);
+    fit(true);
+    const ro = new ResizeObserver(() => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => fit());
+    });
     ro.observe(b);
-    document.fonts?.ready.then(fit).catch(() => {});
-    return () => ro.disconnect();
+    document.fonts?.ready.then(() => fit(true)).catch(() => {});
+    return () => {
+      cancelAnimationFrame(frame);
+      ro.disconnect();
+    };
   }, [key]);
   return { box, inner, overflow };
 }
@@ -345,7 +361,7 @@ function TextFace({
       {overflow && !compact && (
         <span
           className={cn(
-            "relative z-10 -mt-8 flex justify-end bg-gradient-to-t pt-6 pb-1",
+            "absolute inset-x-0 bottom-0 z-10 flex justify-end bg-gradient-to-t pt-6 pb-1.5",
             isA
               ? "from-[#c4d3ff] pl-3.5 pr-[26px]"
               : "from-[#ffcfc4] pl-[26px] pr-3.5",
