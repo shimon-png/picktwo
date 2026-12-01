@@ -29,6 +29,8 @@ export function cleanMessage(raw: unknown): string {
     .replace(/[\w.+-]+@[\w-]+\.[\w.]+/g, "<email>")
     .replace(/\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi, "<id>")
     .replace(/\b(?=[A-Za-z0-9_-]{16,}\b)(?=[^\s]*\d)[A-Za-z0-9_-]+\b/g, "<id>")
+    // Ids inside API paths ("POST /api/battles/mCfN0GFG/vote"): one problem, not one per battle (Dec 1 2026).
+    .replace(/(\/api\/[a-z-]+\/)[A-Za-z0-9_-]{4,40}(?=\/|\s|$)/g, "$1[id]")
     .slice(0, 300) || "(no message)";
 }
 
@@ -107,6 +109,8 @@ const THIRD_PARTY = [
   /__gCrWeb/, /webkit\.messageHandlers/i, /_AutofillCallbackHandler/, /__firefox__/, /instantSearchSDKJSBridge/i, /WeixinJSBridge/,
   /zaloJSV2/, /\bjsbridge\b/i, /Can't find variable: (gmo|CONFIG|_pcmBridgeCallbackHandler|bytedance)/i, /\bbytedance:\/\//i,
   /(chrome|moz|safari(-web)?)-extension:\/\//i, /ResizeObserver loop/i,
+  // Browser extensions' own messaging (Safari / Chrome web extensions; Shimon, Dec 1 2026): never our code.
+  /\bruntime\.(sendMessage|connect)\b/, /\b(chrome|browser)\.runtime\b/, /Extension context invalidated/i,
 ];
 export function isThirdPartyNoise(message: string | null | undefined, stack?: string | null): boolean {
   const text = `${message ?? ""}\n${stack ?? ""}`;
@@ -166,6 +170,17 @@ export function ruleExplanation(issue: { title: string; stack?: string | null },
         : "In-app browsers (Instagram, TikTok, X…), password managers and extensions inject their own scripts. Their errors show up as page errors.",
       fix: "Nothing to fix. The Health tab now filters these out automatically, so they stop counting as errors.",
       impact: "None. The screen kept working; the person never saw a crash.",
+      by: "rule",
+      at,
+    };
+  }
+  if (/^Network error: /.test(issue.title)) {
+    return {
+      priority: "later",
+      what: "A request from someone's phone or browser never reached our server (here: " + issue.title.replace(/^Network error: /, "") + ").",
+      cause: "Almost always the visitor's connection: weak mobile signal, switching between Wi-Fi and cellular, or the app pausing mid-request. Our server never saw it, so nothing broke on our side.",
+      fix: "Nothing to fix for a single one; the person can tap again. If many people hit it at once (an alert says \"Error spike\"), check Vercel's status and the Health tab's \"after each release\" for a bad deploy.",
+      impact: "That one action (for a vote, the vote) didn't save; the person can retry.",
       by: "rule",
       at,
     };

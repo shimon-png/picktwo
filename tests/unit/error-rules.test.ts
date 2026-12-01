@@ -16,6 +16,10 @@ describe("error rules", () => {
     expect(cleanMessage("battle 6f1c2a3b-1111-2222-3333-444455556666 gone")).toBe("battle <id> gone");
     expect(cleanMessage("tok abcdef1234567890xyz bad")).toBe("tok <id> bad");
     expect(cleanMessage("")).toBe("(no message)");
+    // One problem for every battle, wherever the slug's digit is.
+    expect(cleanMessage("Network error: POST /api/battles/mCfN0GFG/vote")).toBe("Network error: POST /api/battles/[id]/vote");
+    expect(cleanMessage("Network error: POST /api/battles/[id]/vote")).toBe("Network error: POST /api/battles/[id]/vote");
+    expect(cleanMessage("Network error: GET /api/feed")).toBe("Network error: GET /api/feed");
     expect(cleanMessage("x".repeat(500))).toHaveLength(300);
   });
   it("groups screens", () => {
@@ -69,5 +73,15 @@ describe("not our bug + explanations", () => {
     expect(priorityRank(null)).toBeLessThan(priorityRank("later"));
     expect(priorityRank("later")).toBeLessThan(priorityRank("not_a_bug"));
     expect(parsePriority("bogus")).toBe("soon");
+  });
+  it("explains dropped connections without AI", () => {
+    const x = ruleExplanation({ title: "Network error: POST /api/battles/[id]/vote" });
+    expect(x?.priority).toBe("later");
+    expect(x?.what).toContain("POST /api/battles/[id]/vote");
+  });
+  it("ignores browser extensions' messaging errors", () => {
+    expect(isNotOurBug("Invalid call to runtime.sendMessage(). Tab not found.")).toBe(true);
+    expect(isNotOurBug("Extension context invalidated.")).toBe(true);
+    expect(isNotOurBug("Cannot read properties of undefined (reading 'votesA')")).toBe(false);
   });
 });
