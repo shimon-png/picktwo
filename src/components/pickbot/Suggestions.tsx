@@ -19,11 +19,11 @@ export async function PickbotSuggestions({ user }: { user: User }) {
         <li key={it.id}>
           <Link
             href={it.id.startsWith("ai_") ? `/ask?q=${encodeURIComponent(it.q)}` : `/ask?preset=${encodeURIComponent(it.id)}`}
-            className={`qtile qtile-${(i % 6) + 1} !justify-start px-4 py-3 !text-left text-[15px]`}
+            className={`qtile qtile-soft qtile-${(i % 6) + 1} !justify-start !rounded-[14px] px-3.5 py-2.5 !text-left text-[14px]`}
             data-testid="pickbot-suggestion"
           >
             <span className="flex-1 leading-snug">{it.q}</span>
-            <ChevronRight className="size-5 shrink-0 opacity-60" aria-hidden />
+            <ChevronRight className="size-4 shrink-0 opacity-50" aria-hidden />
           </Link>
         </li>
       ))}
@@ -35,7 +35,7 @@ export function PickbotSuggestionsSkeleton() {
   return (
     <ul className="grid gap-2" aria-hidden>
       {[1, 2, 3, 4].map((i) => (
-        <li key={i} className={`qtile qtile-${i} h-[52px] animate-pulse opacity-50`} />
+        <li key={i} className={`qtile qtile-soft qtile-${i} h-[46px] animate-pulse opacity-50`} />
       ))}
     </ul>
   );
