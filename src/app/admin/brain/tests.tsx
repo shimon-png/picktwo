@@ -372,11 +372,8 @@ export async function PostGateTop() {
   const pg = await postGateResults();
   const t = postGateSummary(pg);
   return (
-    <div className="space-y-1">
-      <p className="text-xs font-medium uppercase tracking-wide text-zinc-500">Experiment in focus</p>
-      <TestCard t={t} open>
-        <PostGateDetails pg={pg} />
-      </TestCard>
-    </div>
+    <TestCard t={t} open>
+      <PostGateDetails pg={pg} />
+    </TestCard>
   );
 }
