@@ -43,16 +43,18 @@ export function ReportBackForm(props: {
     if (!canSubmit) return;
     setBusy(true);
     try {
-      const r = await api<{ points: number }>(`/api/battles/${props.slug}/outcome`, {
+      const r = await api<{ points: number; next: { slug: string; left: number } | null }>(`/api/battles/${props.slug}/outcome`, {
         body: { chosen, thumb: chosen === "NEITHER" ? null : thumb, note, photoUrl: photo ?? undefined },
       });
+      // More ended battles waiting for a pick: straight on to the next one; back to You when none are left (Alex, Dec 1).
+      const more = r.next ? ` · ${r.next.left} more to close` : "";
       if (r.points > 0) {
         confetti({ particleCount: 110, spread: 80, origin: { y: 0.7 }, colors: ["#2BD2FF", "#FF3CAC", "#C6FF3D", "#7B4FE0"] });
-        toast(`+${r.points} Loop closed — thank you!`, "pp");
+        toast(`+${r.points} Loop closed — thank you!${more}`, "pp");
         const me = await api<{ ppBalance: number }>("/api/me/priority").catch(() => null);
         setPP(me?.ppBalance);
-      } else toast(props.editing ? "Outcome updated" : "Thanks for sharing the outcome!", "ok");
-      setTimeout(() => router.push(props.editing ? `/b/${props.slug}` : "/you"), 900);
+      } else toast(props.editing ? "Outcome updated" : `Thanks for sharing the outcome!${more}`, "ok");
+      setTimeout(() => router.push(props.editing ? `/b/${props.slug}` : r.next ? `/b/${r.next.slug}/report` : "/you"), r.next ? 1400 : 900);
       router.refresh();
     } catch (e) {
       toast((e as Error).message, "error");

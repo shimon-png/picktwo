@@ -1020,3 +1020,32 @@ test("low content moderation: admin pauses a new battle; out of the deck, its pa
   await expect(viewer.getByTestId("paused-banner")).toHaveCount(0);
   for (const c of [gctx, vctx]) await c.close();
 });
+
+test("closing the loop goes straight on to the next ended battle, then back to You", async ({ browser }) => {
+  const poster = await newUser(browser, "chainloop");
+  const slugs: string[] = [];
+  for (const t of ["Tacos or sushi", "Beach or mountains"]) {
+    const made = await poster.request.post("/api/battles", { data: { title: `${t}? ${stamp}`, deadlineHours: 24, options: [{ label: "One" }, { label: "Two" }] } });
+    expect(made.status()).toBe(200);
+    const { slug } = (await made.json()) as { slug: string };
+    expect((await poster.request.patch(`/api/battles/${slug}`, { data: { action: "close" } })).status()).toBe(200);
+    slugs.push(slug);
+  }
+  const [older, newer] = slugs; // the newer-ended one comes next, like the Closed list in You
+
+  await poster.goto(`/b/${older}/report`);
+  await poster.getByRole("button", { name: "Picked One" }).click();
+  await poster.getByRole("button", { name: "Went well" }).click();
+  await poster.getByRole("button", { name: /Share the outcome/ }).click();
+  await expect(poster.getByText(/1 more to close/)).toBeVisible();
+  await poster.waitForURL(new RegExp(`/b/${newer}/report$`));
+  await expect(poster.getByRole("heading", { name: /Beach or mountains/ })).toBeVisible();
+  await snap(poster, "loop-next");
+
+  await poster.getByRole("button", { name: "Picked Two" }).click();
+  await poster.getByRole("button", { name: "Went well" }).click();
+  await poster.getByRole("button", { name: /Share the outcome/ }).click();
+  await poster.waitForURL(/\/you$/);
+  await expect(poster.getByText(/Loop closed · picked One/)).toBeVisible();
+  await expect(poster.getByText(/Loop closed · picked Two/)).toBeVisible();
+});

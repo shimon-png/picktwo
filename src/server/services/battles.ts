@@ -721,3 +721,26 @@ export function mineCondition(userId: string) {
     inArray(battles.id, db.select({ id: pickbotThreads.battleId }).from(pickbotThreads).where(and(eq(pickbotThreads.userId, userId), isNotNull(pickbotThreads.battleId)))),
   )!;
 }
+
+/**
+ * After closing the loop: the next of the person's ended battles (own or Pickbot asks) still waiting for their pick,
+ * newest-ended first like the Closed list in You, so the report page can go straight on to it (Alex, Dec 1).
+ * `left` counts every one still waiting after this.
+ */
+export async function nextUnreported(userId: string, exceptSlug: string): Promise<{ slug: string; left: number } | null> {
+  const rows = await db
+    .select({ slug: battles.slug })
+    .from(battles)
+    .where(
+      and(
+        mineCondition(userId),
+        notInArray(battles.status, ["DELETED", "HIDDEN", "PAUSED"]),
+        or(eq(battles.status, "CLOSED"), lt(battles.deadline, new Date())),
+        sql`${battles.slug} <> ${exceptSlug}`,
+        sql`NOT EXISTS (SELECT 1 FROM outcome o WHERE o.battle_id = ${battles.id})`,
+      ),
+    )
+    .orderBy(desc(battles.deadline))
+    .limit(50);
+  return rows.length ? { slug: rows[0].slug, left: rows.length } : null;
+}
