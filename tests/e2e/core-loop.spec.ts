@@ -1027,7 +1027,7 @@ test("You page: Pickbot first with suggested questions, lime Ask button, Earn ab
   for (let i = 0; i < 4 && !p; i++) {
     const pg = await newUser(browser, `youorder${i}`);
     await pg.goto("/you");
-    if (await pg.getByTestId("you-pickbot").isVisible()) p = pg;
+    if (await pg.getByTestId("you-pickbot").waitFor({ timeout: 8000 }).then(() => true, () => false)) p = pg;
   }
   test.skip(!p, "every account landed in the holdout");
   const page = p!;
