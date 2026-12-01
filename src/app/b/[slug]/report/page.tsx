@@ -30,6 +30,7 @@ export default async function ReportPage({ params, searchParams }: { params: Pro
   const prefill = c === "A" || c === "B" || c === "NEITHER" ? c : existing?.chosen;
   return (
     <ReportBackForm
+      key={slug}
       slug={slug}
       title={b.title}
       A={A}
