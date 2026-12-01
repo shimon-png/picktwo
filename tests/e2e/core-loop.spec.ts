@@ -871,9 +871,22 @@ test("post a question to keep voting: wall after 2 votes, can't vote or close it
   const done = p.getByTestId("quick-post-done");
   await expect(done.getByText("Posted!", { exact: false })).toBeVisible();
   // The question is up, shown as Anonymous.
-  await done.getByRole("link", { name: "See my question" }).click();
+  const mine = (await done.getByRole("link", { name: "See my question" }).getAttribute("href"))!;
+  // Optional: leave an email to hear when the results are in (just the email; the normal email + code sign-up).
+  const notify = done.getByTestId("post-notify");
+  await expect(notify.getByText("Get an email when the results are in?")).toBeVisible();
+  await expect(notify.getByLabel("Username")).toHaveCount(0);
+  await snap(p, "post-gate-notify");
+  await notify.getByLabel("Your email").fill(`notify-${stamp}@test.dev`);
+  await notify.getByRole("button", { name: "Email me a code" }).click();
+  const code = (await notify.getByText(/Dev mode: your code is/).innerText()).match(/\d{6}/)![0];
+  await notify.getByLabel("Code").fill(code);
+  await notify.getByRole("button", { name: "Verify" }).click();
+  await p.waitForURL(/\/vote/);
+  // The question moved onto the new account: they see it as theirs (still anonymous to everyone else).
+  await p.goto(mine);
   await expect(p.getByText(`Is it rude to text during a first date? ${stamp}`)).toBeVisible();
-  await expect(p.getByText("Anonymous").first()).toBeVisible();
+  await expect(p.getByText(/Posted anonymously/)).toBeVisible();
   // Voting works again, and the wall doesn't come back.
   const again = await p.request.post(`/api/battles/${items[1].slug}/vote`, { data: { side: "B" } });
   expect(again.status()).toBe(200);

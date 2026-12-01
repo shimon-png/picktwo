@@ -1,9 +1,10 @@
 "use client";
 import { useEffect, useState } from "react";
 /* eslint-disable @next/next/no-img-element */
-import { Check, ImagePlus, Loader2, X } from "lucide-react";
+import { Bell, Check, ImagePlus, Loader2, X } from "lucide-react";
 import { api, toast, uploadImage } from "@/lib/client";
 import { logEvent } from "@/lib/events";
+import { OneTapSignup } from "@/components/auth/OneTapSignup";
 
 const IDEAS = ["Is it rude to…?", "Should I text him back?", "Which one should I buy?", "Am I wrong for…?"];
 
@@ -11,7 +12,7 @@ const IDEAS = ["Is it rude to…?", "Should I text him back?", "Which one should
  * Very simple "post a question" form (post-to-keep-voting test): the question and two options, nothing else.
  * Signed in: anonymous unless "Show my name". Guests: always anonymous, plus a one-tap 18+ confirmation.
  */
-export function QuickPostForm({ signedIn, next }: { signedIn: boolean; next: string }) {
+export function QuickPostForm({ signedIn, next, emailed = false }: { signedIn: boolean; next: string; emailed?: boolean }) {
   const [title, setTitle] = useState("");
   const [a, setA] = useState("");
   const [b, setB] = useState("");
@@ -24,6 +25,9 @@ export function QuickPostForm({ signedIn, next }: { signedIn: boolean; next: str
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState<string | null>(null);
   useEffect(() => logEvent("post_gate_form_shown", { signedIn }), [signedIn]);
+  useEffect(() => {
+    if (done && !signedIn) logEvent("post_notify_shown");
+  }, [done, signedIn]);
 
   const ready = title.trim().length >= 8 && a.trim() && b.trim() && (signedIn || adult) && !uploading;
   async function addPhoto(side: "A" | "B", file: File | undefined) {
@@ -53,12 +57,31 @@ export function QuickPostForm({ signedIn, next }: { signedIn: boolean; next: str
 
   if (done)
     return (
-      <div className="mx-auto flex min-h-[80dvh] max-w-md flex-col items-center justify-center gap-4 px-6 text-center" data-testid="quick-post-done">
+      <div className="mx-auto flex min-h-[80dvh] max-w-md flex-col items-center justify-center gap-4 px-6 py-8 text-center" data-testid="quick-post-done">
         <span className="flex size-16 items-center justify-center rounded-full bg-green text-white">
           <Check className="size-8" strokeWidth={3} />
         </span>
         <h1 className="text-[30px] leading-tight">Posted! People are voting on it now.</h1>
         <p className="text-[15px] text-ink/70">Keep voting as much as you like.</p>
+        {signedIn ? (
+          emailed && (
+            <p className="flex items-center gap-1.5 text-[14px] text-ink/70">
+              <Bell className="size-4" /> We’ll email you when the results are in.
+            </p>
+          )
+        ) : (
+          // Shimon, Dec 1: guests can leave an email to hear back. It's the normal email + code sign-up (just the
+          // email); linkDevice() moves their anonymous question onto the account, so the usual "results are in"
+          // email reaches them. The question stays anonymous to everyone else.
+          <div className="card w-full p-4 text-left" data-testid="post-notify">
+            <OneTapSignup
+              next={next}
+              soft
+              emailOnly
+              headline={{ badge: "Optional", title: "Get an email when the results are in?", sub: "Enter your email and we’ll tell you how people voted. Your question stays anonymous." }}
+            />
+          </div>
+        )}
         <a href={next} className="btn-primary w-full !py-3 text-[16px]">
           Keep voting
         </a>
