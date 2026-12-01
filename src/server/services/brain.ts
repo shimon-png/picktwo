@@ -243,7 +243,8 @@ export async function getBrainStats(days = 7, view: BrainView = "clean") {
 
 export type Scope = Awaited<ReturnType<typeof brainScope>>;
 
-export type DayRow = { day: string; visitors: number; visits: number; signups: number; votes: number; voters: number; posts: number };
+/** `pageviews` = page_view events that day (Shimon, Dec 1 2026: page views per voter / per sign-up). */
+export type DayRow = { day: string; visitors: number; visits: number; signups: number; votes: number; voters: number; posts: number; pageviews: number };
 
 /** Day by day (New York days, newest first): visitors, visits, sign-ups, votes, people who voted, battles posted. */
 /** `until` (ISO) cuts every count off at that moment, e.g. to split a day in two (Before vs after). */
@@ -271,10 +272,14 @@ export async function dailyNumbers(scope: Scope, until?: string): Promise<DayRow
     p AS (
       SELECT ${day(sql`b.created_at`)} AS day, count(*)::int AS posts
       FROM battle b WHERE b.created_at > ${since} ${upTo(sql`b.created_at`)} AND ${bt} GROUP BY 1
+    ),
+    pv AS (
+      SELECT ${day(sql`e.created_at`)} AS day, count(*)::int AS pageviews
+      FROM ${EV_FROM} WHERE e.name = 'page_view' AND e.created_at > ${since} ${upTo(sql`e.created_at`)} AND ${ev} GROUP BY 1
     )
     SELECT days.day, COALESCE(s.visitors, 0) AS visitors, COALESCE(s.visits, 0) AS visits, COALESCE(g.signups, 0) AS signups,
-      COALESCE(v.votes, 0) AS votes, COALESCE(v.voters, 0) AS voters, COALESCE(p.posts, 0) AS posts
-    FROM days LEFT JOIN s USING (day) LEFT JOIN g USING (day) LEFT JOIN v USING (day) LEFT JOIN p USING (day)
+      COALESCE(v.votes, 0) AS votes, COALESCE(v.voters, 0) AS voters, COALESCE(p.posts, 0) AS posts, COALESCE(pv.pageviews, 0) AS pageviews
+    FROM days LEFT JOIN s USING (day) LEFT JOIN g USING (day) LEFT JOIN v USING (day) LEFT JOIN p USING (day) LEFT JOIN pv USING (day)
     ORDER BY days.day DESC`);
   return [...rows];
 }

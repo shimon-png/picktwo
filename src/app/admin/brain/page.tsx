@@ -16,6 +16,7 @@ import { FeaturesTab } from "./tabs/features";
 import { PeopleTab } from "./tabs/people";
 import { CreatorsTab, CreatorsTop } from "./tabs/creators";
 import { RetentionCurves } from "./retention";
+import { PageViewsTrend } from "./pageviews";
 import { ChecksTab } from "./tabs/checks";
 
 export const dynamic = "force-dynamic";
@@ -132,6 +133,7 @@ async function TopScreen({ days, view }: { days: number; view: BrainView }) {
       by={layout.by}
       blocks={{
         day: <DayTable daily={top.daily} ue={top.ue} listHref={listHref} days={days} trendsHref={`/admin/brain?tab=trends&days=${days}${view === "all" ? "&view=all" : ""}`} />,
+        pageviews: <PageViewsTrend daily={top.daily} listHref={listHref} />,
         focus: (
           <Suspense fallback={<p className="card p-4 text-sm text-zinc-500">Loading creators…</p>}>
             <CreatorsTop view={view} href={`/admin/brain?tab=creators&days=${days}${view === "all" ? "&view=all" : ""}`} />

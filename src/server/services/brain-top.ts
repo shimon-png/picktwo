@@ -27,7 +27,7 @@ export type TopNumbers = {
   today: string;
   signupsToday: number;
   /** Day by day for the table on the top screen, newest first (at least 16 days, more for a 30-day window). */
-  daily: { day: string; visitors: number; visits: number; signups: number; votes: number; voters: number; posts: number; pickbot: number }[];
+  daily: { day: string; visitors: number; visits: number; signups: number; votes: number; voters: number; posts: number; pickbot: number; pageviews: number }[];
   ue: Awaited<ReturnType<typeof ueBasics>>;
 };
 
@@ -87,6 +87,7 @@ export async function topNumbers(view: BrainView, days = 7): Promise<TopNumbers>
     voters: Number(d.voters),
     posts: Number(d.posts),
     pickbot: askedBy.get(d.day) ?? 0,
+    pageviews: Number(d.pageviews),
   }));
   const bounceBy = new Map([...bounce].map((r) => [r.day, r]));
   const retBy = new Map([...ret].map((r) => [r.day, r]));
