@@ -135,7 +135,7 @@ export async function guestPost(deviceId: string, input: CreateBattleInput) {
     if (!u) throw new AppError("CONFLICT", "Couldn't post just now. Please try again.");
   }
   if (u.bannedAt) throw new AppError("FORBIDDEN", "You can't post right now.");
-  const res = await createBattle(u, { ...input, anonymous: true, visibility: "PUBLIC" });
+  const res = await createBattle(u, { ...input, anonymous: true, visibility: "PUBLIC" }, { quick: true });
   track("post_gate_posted", { guest: true, slug: res.slug }, { deviceId });
   return res;
 }

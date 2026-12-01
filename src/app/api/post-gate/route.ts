@@ -50,7 +50,7 @@ export const POST = handler(async (req) => {
   let slug: string;
   if (viewer.user) {
     if (profileIncomplete(viewer.user)) throw new AppError("FORBIDDEN", "Finish signing up before posting");
-    const res = await createBattle(viewer.user, { ...battle, anonymous: !i.showName } as Parameters<typeof createBattle>[1]);
+    const res = await createBattle(viewer.user, { ...battle, anonymous: !i.showName } as Parameters<typeof createBattle>[1], { quick: true });
     track("post_gate_posted", { guest: false, slug: res.slug, anon: !i.showName }, { userId: viewer.user.id });
     slug = res.slug;
     after(() => emailBattleLive(res.slug));

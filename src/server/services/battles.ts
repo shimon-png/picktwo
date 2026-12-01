@@ -35,6 +35,7 @@ import { isAdmin } from "../viewer";
 import { cleanTarget } from "./targeting";
 import { checkZipTarget } from "./zip";
 import { likeYouFor } from "./about";
+import { notifyTeamBattle } from "./team-notify";
 
 // ---------------- Create ----------------
 /**
@@ -67,7 +68,7 @@ function cleanTags(tags: CreateBattleInput["tags"]): BattleTags {
  * `opts.pickbot` (Pickbot crowd battles): posted under the shared @askedviapickbot account, never the asker's handle.
  * The asker still owns the screening (a blocked or hash-matched photo is on them) and reports the outcome in Pickbot.
  */
-export async function createBattle(actor: User, input: CreateBattleInput, opts: { asAdmin?: boolean; pickbot?: boolean } = {}) {
+export async function createBattle(actor: User, input: CreateBattleInput, opts: { asAdmin?: boolean; pickbot?: boolean; quick?: boolean } = {}) {
   if (!actor.isAdultConfirmed || !actor.handle) throw new AppError("FORBIDDEN", "Finish setting up your profile first");
   if (input.postAs && !opts.asAdmin) throw new AppError("FORBIDDEN", "Only admins can post as another user");
   assertCleanText(input.title, input.context, input.options[0].label, input.options[1].label, input.postAs);
@@ -158,10 +159,14 @@ export async function createBattle(actor: User, input: CreateBattleInput, opts: 
   );
   // Data brain: AI tags (theme, stakes, traits) after the response is sent; never slows or blocks posting.
   const newId = result.battle.id;
+  // Team inbox (Shimon, Dec 1): an email to info@crowdpick.ai for every new battle.
+  const how = opts.pickbot ? "Pickbot crowd question" : user.id !== actor.id ? "admin post as" : user.guestDeviceId || opts.quick ? "quick form" : "composer";
   try {
     after(() => tagBattle(newId));
+    after(() => notifyTeamBattle(newId, how));
   } catch {
     void tagBattle(newId); // outside a request (scripts, tests)
+    void notifyTeamBattle(newId, how);
   }
   if (screen.verdict === "review") await recordAutoHold(result.battle.id, result.battle.title, result.battle.slug, screen.reasons);
   const openLoops = await countOpenLoops(user.id, economy);
