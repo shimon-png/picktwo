@@ -66,7 +66,39 @@ export default async function HealthPage({ searchParams }: { searchParams: Promi
         </div>
       </div>
 
-      <section className="space-y-2">
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        {tiles.map((t) => {
+          const body = (
+            <div className="card h-full space-y-1 p-3">
+              <div className="flex items-center justify-between gap-1">
+                <span className="text-xs text-zinc-500">{t.label}</span>
+                <span className={`rounded-full px-2 py-0.5 text-[10px] ${BADGE[t.badge].cls}`}>{t.badgeText ?? BADGE[t.badge].label}</span>
+              </div>
+              <div className="text-2xl font-semibold">
+                {t.today}
+                {t.unit}
+              </div>
+              <div className="text-[11px] text-zinc-500">
+                {t.note ?? (
+                  <>
+                    7-day avg {t.unit ? t.avg7 : t.avg7.toFixed(1)}
+                    {t.unit}
+                  </>
+                )}
+              </div>
+            </div>
+          );
+          return t.href ? (
+            <Link key={t.key} href={t.href} className={t.wide ? "col-span-2" : ""}>
+              {body}
+            </Link>
+          ) : (
+            <div key={t.key} className={t.wide ? "col-span-2" : ""}>{body}</div>
+          );
+        })}
+      </div>
+
+      <section id="errors" className="space-y-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <h3 className="text-[22px]">Errors to fix</h3>
@@ -98,33 +130,6 @@ export default async function HealthPage({ searchParams }: { searchParams: Promi
         )}
       </section>
 
-      <div className="grid grid-cols-2 gap-2 sm:grid-cols-5">
-        {tiles.map((t) => {
-          const body = (
-            <div className="card h-full space-y-1 p-3">
-              <div className="flex items-center justify-between gap-1">
-                <span className="text-xs text-zinc-500">{t.label}</span>
-                <span className={`rounded-full px-2 py-0.5 text-[10px] ${BADGE[t.badge].cls}`}>{BADGE[t.badge].label}</span>
-              </div>
-              <div className="text-2xl font-semibold">
-                {t.today}
-                {t.unit}
-              </div>
-              <div className="text-[11px] text-zinc-500">
-                7-day avg {t.unit ? t.avg7 : t.avg7.toFixed(1)}
-                {t.unit}
-              </div>
-            </div>
-          );
-          return t.href ? (
-            <Link key={t.key} href={t.href}>
-              {body}
-            </Link>
-          ) : (
-            <div key={t.key}>{body}</div>
-          );
-        })}
-      </div>
 
       {detail && (
         <section className="card space-y-3 border-2 border-pink/40 p-4">

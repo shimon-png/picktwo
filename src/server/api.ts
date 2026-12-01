@@ -25,6 +25,21 @@ function captureServerError(req: Request, res: Response, e: unknown) {
   try {
     const status = res.status;
     const code = e && typeof e === "object" && "code" in e && typeof (e as { code: unknown }).code === "string" ? (e as { code: string }).code : status >= 500 ? "INTERNAL" : e && typeof e === "object" && "issues" in e ? "VALIDATION" : null;
+    // Swear filter: not an error, but counted on the Health tab (Alex, Dec 1 2026: "keep counting that").
+    if (code === "BLOCKED_WORDS") {
+      const route = new URL(req.url).pathname;
+      const page = req.headers.get("referer");
+      after(async () => {
+        const [{ track }, { getViewer }] = await Promise.all([import("./analytics"), import("./viewer")]);
+        const viewer = await getViewer().catch(() => ({ user: null, deviceId: null }));
+        let from: string | null = null;
+        try {
+          from = page ? new URL(page).pathname : null;
+        } catch {}
+        track("words_blocked", { route, page: from }, { userId: viewer.user?.id ?? null, deviceId: viewer.deviceId ?? null });
+      });
+      return;
+    }
     if (!shouldRecordServer(status, code)) return;
     const message = status >= 500 ? (e instanceof Error ? e.message : String(e)) : e && typeof e === "object" && "issues" in e ? ((e as { issues: { message: string; path?: unknown[] }[] }).issues[0]?.message ?? "Invalid input") : (e as Error)?.message ?? "";
     const field = e && typeof e === "object" && "issues" in e ? ((e as { issues: { path?: unknown[] }[] }).issues[0]?.path ?? []).join(".") : undefined;
