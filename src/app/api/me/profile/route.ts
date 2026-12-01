@@ -1,6 +1,7 @@
 import { and, eq, ne } from "drizzle-orm";
+import { notifyTeamSignup } from "@/server/services/team-notify";
 import { handler } from "@/server/api";
-import { requireUser } from "@/server/viewer";
+import { getDeviceId, requireUser } from "@/server/viewer";
 import { db } from "@/server/db";
 import { users, consentEvents } from "@/server/db/schema";
 import { profileInput } from "@/lib/validators";
@@ -104,6 +105,8 @@ export const POST = handler(async (req) => {
     track("onboarding_completed", { kidAges: p.kidAges.length, dataConsent: p.dataConsent }, { userId: user.id });
     await markSignupConversion();
     after(() => emailWelcome(user.id));
+    const signupDevice = await getDeviceId();
+    after(() => notifyTeamSignup(user.id, signupDevice));
   } else if (p.dataConsent !== user.dataConsent) {
     await db.insert(consentEvents).values({ userId: user.id, type: "data_training", value: p.dataConsent, version: POLICY_VERSION });
   }

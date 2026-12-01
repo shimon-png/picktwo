@@ -2,6 +2,7 @@ import { z } from "zod";
 import { after } from "next/server";
 import { emailWelcome } from "@/server/services/lifecycle";
 import { markSignupConversion } from "@/server/conversions";
+import { notifyTeamSignup } from "@/server/services/team-notify";
 import { handler } from "@/server/api";
 import { requireUser } from "@/server/viewer";
 import { rateLimit } from "@/server/ratelimit";
@@ -44,6 +45,8 @@ export const POST = handler(async (req) => {
   if (first) {
     await markSignupConversion();
     after(() => emailWelcome(u.id));
+    const signupDevice = await getDeviceId();
+    after(() => notifyTeamSignup(u.id, signupDevice));
   }
   return { ok: true };
 });

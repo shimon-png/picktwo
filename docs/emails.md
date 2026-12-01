@@ -44,3 +44,7 @@ route it through `deliver()` before turning it on for real users.
 ## Measuring
 
 Each sent email logs `email_sent` (`kind`, `ref`, `group`) and its links carry `utm_source=email&utm_campaign=<kind>`; see `docs/brain/data-dictionary.md`.
+
+## Team inbox notices (not to users)
+
+Every new sign-up and every new battle emails `info@crowdpick.ai` (`TEAM_NOTIFY_EMAIL` overrides, empty = off): `services/team-notify.ts`, text in `lib/team-notify.ts`. Internal, so it doesn't go through `deliver()` (no prefs, caps or unsubscribe), like the admin alerts. No email addresses or Pickbot text in them; anonymous battles stay anonymous.
