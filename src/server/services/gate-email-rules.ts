@@ -1,0 +1,174 @@
+/**
+ * "Ask gate timing × email lock" test (Alex + Shimon, Dec 1 2026): the pure parts. Six equal groups, one per person
+ * (account, else browser), crossing two questions:
+ *   1. When does the "Post a question to continue voting" wall show? After 2 votes (as before), 3 or 4.
+ *   2. After a guest posts, is "Get an email when the results are in?" optional (as before) or required? Required =
+ *      the box can't be closed and no more votes go through until they give an email.
+ * Bet: a later wall gets more votes without fewer questions posted, and a required email gets more sign-ups without
+ * fewer questions. The test starts by itself at economy `gateEmailTestFrom` (New York time, YYYYMMDDHHmm; default
+ * 202612012359 = Dec 1 2026 11:59 PM) so the day before stays clean baseline data; only people first seen after that
+ * minute join. Tested in tests/unit/gate-email.test.ts.
+ */
+import { hashUnit } from "./ranking";
+
+export const GATE_EMAIL_EXPERIMENT = "gate_email_v1";
+export const GATE_EMAIL_ARMS = ["g2_opt", "g2_req", "g3_opt", "g3_req", "g4_opt", "g4_req"] as const;
+export type GateEmailArm = (typeof GATE_EMAIL_ARMS)[number];
+/** The status quo group everything is compared against. */
+export const GATE_EMAIL_CONTROL: GateEmailArm = "g2_opt";
+
+export const isGateEmailArm = (s: string | null | undefined): s is GateEmailArm => !!s && (GATE_EMAIL_ARMS as readonly string[]).includes(s);
+
+/** Votes before the "post a question" wall. */
+export const armAfter = (arm: GateEmailArm) => Number(arm.slice(1, 2));
+/** Is the email box after posting required (can't be closed)? */
+export const armEmailRequired = (arm: GateEmailArm) => arm.endsWith("_req");
+export const armLabel = (arm: GateEmailArm) => `Wall after ${armAfter(arm)} · email ${armEmailRequired(arm) ? "required" : "optional"}`;
+
+/** Stable, equal split: one sixth each. */
+export function pickGateEmailArm(unitId: string): GateEmailArm {
+  // FNV alone splits similar ids unevenly six ways, so its result is mixed once more (murmur3's finaliser).
+  let h = Math.floor(hashUnit(`gate6:${unitId}`) * 0x100000000) >>> 0;
+  h = Math.imul(h ^ (h >>> 16), 0x85ebca6b) >>> 0;
+  h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35) >>> 0;
+  h = (h ^ (h >>> 16)) >>> 0;
+  const i = Math.min(GATE_EMAIL_ARMS.length - 1, Math.floor((h / 0x100000000) * GATE_EMAIL_ARMS.length));
+  return GATE_EMAIL_ARMS[i];
+}
+
+/** End-to-end runs pin a group with a marker in the browser id ("…gate6_g3_req…"); anything else stays out. */
+export function e2eArm(unitId: string): GateEmailArm | null {
+  const m = /gate6_(g[234]_(?:opt|req))/.exec(unitId);
+  return m && isGateEmailArm(m[1]) ? m[1] : null;
+}
+
+/** Offset of New York from UTC at a moment, in minutes (−300 in winter, −240 in summer). */
+function nyOffsetMinutes(at: Date): number {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone: "America/New_York",
+    hourCycle: "h23",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+  }).formatToParts(at);
+  const get = (t: string) => Number(parts.find((p) => p.type === t)?.value);
+  const asUtc = Date.UTC(get("year"), get("month") - 1, get("day"), get("hour"), get("minute"));
+  return Math.round((asUtc - Math.floor(at.getTime() / 60000) * 60000) / 60000);
+}
+
+/** YYYYMMDDHHmm (or YYYYMMDD = midnight) in New York time → the UTC moment. 0 or junk → null (test off). */
+export function nyStart(n: number): Date | null {
+  if (!n || n <= 0) return null;
+  const s = String(Math.trunc(n));
+  if (s.length !== 8 && s.length !== 12) return null;
+  const [y, mo, d] = [Number(s.slice(0, 4)), Number(s.slice(4, 6)), Number(s.slice(6, 8))];
+  const [h, mi] = s.length === 12 ? [Number(s.slice(8, 10)), Number(s.slice(10, 12))] : [0, 0];
+  if (mo < 1 || mo > 12 || d < 1 || d > 31 || h > 23 || mi > 59) return null;
+  const guess = Date.UTC(y, mo - 1, d, h, mi);
+  // Use the offset that applies at (roughly) that moment; good on every day except the two DST switch hours.
+  const off = nyOffsetMinutes(new Date(guess - 5 * 3600_000));
+  return new Date(guess - off * 60_000);
+}
+
+/** Has the test started? */
+export function gateEmailOn(from: number, now: Date): boolean {
+  const start = nyStart(from);
+  return !!start && now.getTime() >= start.getTime();
+}
+
+/**
+ * Who may join: only people first seen at or after the start (a browser's first visit, or an account made then).
+ * Everyone seen before keeps the old experience, so their numbers stay comparable with the baseline.
+ */
+export function canJoin(a: { firstSeen: Date | null; start: Date | null; now: Date }): boolean {
+  if (!a.start || a.now.getTime() < a.start.getTime()) return false;
+  // No device row yet = a brand-new browser.
+  return !a.firstSeen || a.firstSeen.getTime() >= a.start.getTime();
+}
+
+/**
+ * Before a new vote by a signed-out visitor: refuse it (EMAIL_REQUIRED) when they're in a "required" group and have
+ * already posted. Signed-in people always have an email, so they're never stopped.
+ */
+export function emailLockDecision(a: { arm: GateEmailArm | null; signedIn: boolean; posted: boolean; exempt: boolean }): { allow: boolean } {
+  if (!a.arm || !armEmailRequired(a.arm) || a.signedIn || a.exempt) return { allow: true };
+  return { allow: !a.posted };
+}
+
+export type GateEmailPerson = {
+  arm: GateEmailArm | "baseline";
+  votes: number;
+  /** Saw the "post a question" wall. */
+  sawWall: boolean;
+  posted: boolean;
+  /** Saw the email box after posting (required or optional). */
+  sawEmail: boolean;
+  /** Has an account with an email (gave it at any point). */
+  gaveEmail: boolean;
+  returned: boolean;
+};
+
+export type GateEmailArmStats = {
+  people: number;
+  votes: number;
+  sawWall: number;
+  posted: number;
+  sawEmail: number;
+  gaveEmail: number;
+  /** Saw the email box and never gave an email (left at the lock). */
+  leftAtEmail: number;
+  returned: number;
+  voteList: number[];
+};
+
+export function armStats(people: GateEmailPerson[]): GateEmailArmStats {
+  return {
+    people: people.length,
+    votes: people.reduce((t, p) => t + p.votes, 0),
+    sawWall: people.filter((p) => p.sawWall).length,
+    posted: people.filter((p) => p.posted).length,
+    sawEmail: people.filter((p) => p.sawEmail).length,
+    gaveEmail: people.filter((p) => p.gaveEmail).length,
+    leftAtEmail: people.filter((p) => p.sawEmail && !p.gaveEmail).length,
+    returned: people.filter((p) => p.returned).length,
+    voteList: people.map((p) => p.votes),
+  };
+}
+
+export function summarizeGateEmail(people: GateEmailPerson[]) {
+  const arms = Object.fromEntries(GATE_EMAIL_ARMS.map((a) => [a, armStats(people.filter((p) => p.arm === a))])) as Record<GateEmailArm, GateEmailArmStats>;
+  return {
+    arms,
+    baseline: armStats(people.filter((p) => p.arm === "baseline")),
+  };
+}
+
+const Z = 1.96 + 0.84; // 95% confidence, 80% power
+
+/**
+ * People needed in EACH group to see a `rel` (e.g. 0.25 = 25%) change in an average, given the spread seen so far.
+ * Null when there's nothing to go on yet.
+ */
+export function peopleForMean(values: number[], rel: number): number | null {
+  if (values.length < 2 || rel <= 0) return null;
+  const m = values.reduce((t, v) => t + v, 0) / values.length;
+  if (m <= 0) return null;
+  const variance = values.reduce((t, v) => t + (v - m) ** 2, 0) / (values.length - 1);
+  return Math.ceil((2 * Z * Z * variance) / (rel * m) ** 2);
+}
+
+/** People needed in EACH group to see a `rel` change in a rate `p` (two-sided, 95% / 80%). */
+export function peopleForRate(p: number, rel: number): number | null {
+  if (!(p > 0 && p < 1) || rel <= 0) return null;
+  const p2 = Math.min(0.999, p * (1 + rel));
+  const pbar = (p + p2) / 2;
+  return Math.ceil((Z * Z * 2 * pbar * (1 - pbar)) / (p2 - p) ** 2);
+}
+
+/** Days to reach `need` people per group when `perDay` new people arrive in total and are split `groups` ways. */
+export function daysNeeded(need: number | null, perDay: number, groups = GATE_EMAIL_ARMS.length): number | null {
+  if (need == null || perDay <= 0) return null;
+  return Math.ceil((need * groups) / perDay);
+}

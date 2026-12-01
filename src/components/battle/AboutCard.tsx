@@ -16,7 +16,7 @@ const TILE = ["qtile-1", "qtile-2", "qtile-3", "qtile-4", "qtile-5", "qtile-6"];
  * into equal slices in a fresh random order for each showing; the order shown is logged so the Brain can check for
  * position bias. Skip is always there.
  */
-export function AboutCard({ card, onDone }: { card: AboutCardPayload; onDone: (answer: string | null) => void }) {
+export function AboutCard({ card, onDone, signedIn = false }: { card: AboutCardPayload; onDone: (answer: string | null) => void; signedIn?: boolean }) {
   const q = ABOUT_QUESTIONS[card.id];
   const [order] = useState(() => cardOrder(q.options));
   const [busy, setBusy] = useState(false);
@@ -56,6 +56,13 @@ export function AboutCard({ card, onDone }: { card: AboutCardPayload; onDone: (a
         <h1 className="text-[26px] leading-tight">{q.kind === "zip" && city ? `Near ${city}?` : q.title}</h1>
         <p className="mt-1 text-[13px] text-zinc-500">{q.kind === "zip" && city ? `Enter your ZIP to see what ${city} picked.` : q.sub}</p>
       </div>
+      {/* Alex + Shimon, Dec 1: once people have given their email, the cards say what answering buys them. */}
+      {signedIn && (
+        <p className="why-ask" data-testid="about-better-answers">
+          <span className="why-ask-tag">Why we ask</span>
+          <span>The more you tell us, the better Pickbot and people like you can answer your questions.</span>
+        </p>
+      )}
 
       {q.kind === "zip" ? (
         <form

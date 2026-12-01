@@ -14,6 +14,8 @@ import { pickbotStats } from "@/server/services/pickbot-stats";
 import { winbackStats } from "@/server/services/winback";
 import { topicsTestResults } from "@/server/services/topics-test";
 import { postGateResults } from "@/server/services/post-gate";
+import { gateEmailResults } from "@/server/services/gate-email";
+import { GATE_EMAIL_ARMS, GATE_EMAIL_CONTROL, armLabel, type GateEmailArmStats } from "@/server/services/gate-email-rules";
 import { TOPICS_ARM_LABELS } from "@/server/services/topics-test-rules";
 import { testBadge, type TestArm, type TestBadge } from "@/server/services/brain-top-rules";
 import type { BrainView } from "@/server/services/brain";
@@ -37,7 +39,7 @@ export type TestSummary = {
 };
 
 export async function loadTests(view: BrainView, days: number) {
-  const [gt, ab, pb, pk, wb, tp, pg] = await Promise.all([
+  const [gt, ab, pb, pk, wb, tp, pg, ge] = await Promise.all([
     gateTestResults(days),
     aboutStats(view, days),
     profileBarStats(view, days),
@@ -45,8 +47,9 @@ export async function loadTests(view: BrainView, days: number) {
     winbackStats(),
     topicsTestResults(),
     postGateResults(),
+    gateEmailResults(),
   ]);
-  return { gt, ab, pb, pk, wb, tp, pg, summaries: summarize({ gt, ab, pb, pk, wb, tp, pg }) };
+  return { gt, ab, pb, pk, wb, tp, pg, ge, summaries: summarize({ gt, ab, pb, pk, wb, tp, pg, ge }) };
 }
 
 type Loaded = {
@@ -57,6 +60,7 @@ type Loaded = {
   wb: Awaited<ReturnType<typeof winbackStats>>;
   tp: Awaited<ReturnType<typeof topicsTestResults>>;
   pg: Awaited<ReturnType<typeof postGateResults>>;
+  ge: Awaited<ReturnType<typeof gateEmailResults>>;
 };
 
 const per = (a: { visitors: number; votes: number }) => (a.visitors ? a.votes / a.visitors : null);
@@ -64,8 +68,9 @@ const lift = (base: number | null, test: number | null) => (base == null || test
 const pct1 = (v: number) => `${(100 * v).toFixed(1)}%`;
 const two = (v: number) => v.toFixed(2);
 
-function summarize({ gt, ab, pb, pk, wb, tp, pg }: Loaded): TestSummary[] {
+function summarize({ gt, ab, pb, pk, wb, tp, pg, ge }: Loaded): TestSummary[] {
   const out: TestSummary[] = [];
+  out.push(gateEmailSummary(ge));
   out.push(postGateSummary(pg));
   // Topics test (50/50 on new browsers, deck_topics_v1). Decided on sign-up rate (Alex's hypothesis); votes per
   // visitor and return are in the details and on /admin/topics.
@@ -357,6 +362,101 @@ export function PostGateDetails({ pg }: { pg: Loaded["pg"] }) {
               <tr key={r[0]} className="border-t border-ink/10">
                 {r.map((c, i) => (
                   <td key={i} className={`py-1.5 pr-3 ${i === 0 ? "" : "tabular-nums"} ${i === 3 ? "text-xs text-zinc-500" : ""}`}>{c}</td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </>
+  );
+}
+
+const nyStamp = (iso: string) =>
+  new Date(iso).toLocaleString("en-US", { timeZone: "America/New_York", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+
+/** Gate timing × email lock (Alex + Shimon, Dec 1): six groups, decided on votes per person with questions posted held. */
+export function gateEmailSummary(ge: Loaded["ge"]): TestSummary {
+  const on = !!ge.startedAt;
+  const vpp = (a: GateEmailArmStats) => (a.people ? a.votes / a.people : null);
+  const arms: TestArm[] = GATE_EMAIL_ARMS.map((a) => ({ label: armLabel(a), people: ge.arms[a].people, value: vpp(ge.arms[a]) }));
+  // The decision rests on the best-looking group against "wall after 2 · email optional" (today's experience).
+  const best = GATE_EMAIL_ARMS.filter((a) => a !== GATE_EMAIL_CONTROL).sort((x, y) => (vpp(ge.arms[y]) ?? -1) - (vpp(ge.arms[x]) ?? -1))[0];
+  const p = ge.vs[best].pVotes;
+  const badge: TestBadge = !ge.startsAt
+    ? { label: "Off", tone: "off" }
+    : !on
+      ? { label: `Starts ${nyStamp(ge.startsAt)} ET`, tone: "off" }
+      : testBadge({ on, arms: [arms[0], arms[GATE_EMAIL_ARMS.indexOf(best)]], p }, 100);
+  return {
+    id: "gate-email",
+    name: "Ask gate timing \u00d7 email lock",
+    about:
+      "Two questions at once, six equal groups. (1) When should the \u201cPost a question to continue voting\u201d wall show: after 2 votes (as today), 3 or 4? A later wall should get more votes, but might mean fewer questions posted. (2) After a guest posts, should \u201cGet an email when the results are in?\u201d stay optional (as today) or be required, with no way to close it and no more votes until they give an email? Required should get more emails, but some people may leave right there. We want the group that gets more votes and more emails without fewer questions. Only people first seen after the start join, so the day before is a clean baseline.",
+    who: on
+      ? `New visitors since ${nyStamp(ge.startedAt!)} ET, 1/6 per group; admins out`
+      : ge.startsAt
+        ? `Starts by itself ${nyStamp(ge.startsAt)} ET (gateEmailTestFrom in Config); nothing changes before then`
+        : "Off (gateEmailTestFrom = 0)",
+    metric: "votes per person",
+    fmt: two,
+    arms,
+    lift: lift(arms[0].value, vpp(ge.arms[best])),
+    p,
+    badge,
+    live: !!ge.startsAt,
+  };
+}
+
+/** Every metric for every group, vs "wall after 2 · email optional" and the day before the start. */
+export function GateEmailDetails({ ge }: { ge: Loaded["ge"] }) {
+  const share = (n: number, d: number) => (d ? `${Math.round((100 * n) / d)}%` : "\u2014");
+  const pTag = (p: number | null) => (p == null ? "" : p < 0.05 ? ` (p ${p.toFixed(3)} \u2713)` : ` (p ${p.toFixed(2)})`);
+  const cols: { key: string; label: string; s: GateEmailArmStats; vs?: (typeof ge.vs)[keyof typeof ge.vs] }[] = [
+    { key: "baseline", label: "Day before (baseline)", s: ge.baseline },
+    ...GATE_EMAIL_ARMS.map((a) => ({ key: a, label: armLabel(a), s: ge.arms[a], vs: ge.vs[a] })),
+  ];
+  const rows: [string, (c: (typeof cols)[number]) => string][] = [
+    ["People", (c) => c.s.people.toLocaleString()],
+    ["Votes per person", (c) => (c.s.people ? (c.s.votes / c.s.people).toFixed(2) : "\u2014") + pTag(c.vs?.pVotes ?? null)],
+    ["Saw the post wall", (c) => share(c.s.sawWall, c.s.people)],
+    ["Posted a question (ask rate)", (c) => share(c.s.posted, c.s.people) + pTag(c.vs?.pPosted ?? null)],
+    ["Posted, of those who saw the wall", (c) => share(c.s.posted, c.s.sawWall)],
+    ["Gave an email", (c) => share(c.s.gaveEmail, c.s.people) + pTag(c.vs?.pEmail ?? null)],
+    ["Saw the email box", (c) => share(c.s.sawEmail, c.s.people)],
+    ["Left at the email box (no email)", (c) => share(c.s.leftAtEmail, c.s.sawEmail)],
+    ["Came back another day", (c) => share(c.s.returned, c.s.people)],
+  ];
+  const pw = ge.power;
+  const daysTxt = (d: number | null) => (d == null ? "not enough data yet" : `about ${d} day${d === 1 ? "" : "s"}`);
+  return (
+    <>
+      <p className="text-xs text-zinc-500">
+        {`Each new person (account, else browser; a guest keeps their group on sign-up) gets one of six groups at random, saved in experiment_assignment (gate_email_v1). Only people first seen from the start join; everyone earlier keeps today's experience. p-values compare each group with "Wall after 2 \u00b7 email optional" (\u2713 = real difference). Baseline = browsers first seen in the 24 hours before the start, counted the same way. Whole test, not the page window.`}
+      </p>
+      <p className="text-xs text-zinc-500">
+        {`How long until we can tell (95% confidence, 80% power, ~${Math.round(ge.perDay)} new people a day split six ways): a 25% change in votes per person needs ~${pw.votes.need?.toLocaleString() ?? "?"} people per group, ${daysTxt(pw.votes.days)}; a 50% change in the ask rate (now ${(100 * pw.posted.rate).toFixed(1)}%) needs ~${pw.posted.need?.toLocaleString() ?? "?"} per group, ${daysTxt(pw.posted.days)}; a 50% change in the email rate (now ${(100 * pw.email.rate).toFixed(1)}%) needs ~${pw.email.need?.toLocaleString() ?? "?"} per group, ${daysTxt(pw.email.days)}. Smaller differences take longer.`}
+      </p>
+      <div className="overflow-x-auto">
+        <table className="w-full text-sm">
+          <thead>
+            <tr className="text-left text-xs text-zinc-500">
+              <th className="py-1 pr-3 font-normal">Metric</th>
+              {cols.map((c) => (
+                <th key={c.key} className="py-1 pr-3 font-normal">
+                  {c.label}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map(([label, f]) => (
+              <tr key={label} className="border-t border-ink/10">
+                <td className="py-1.5 pr-3">{label}</td>
+                {cols.map((c) => (
+                  <td key={c.key} className="whitespace-nowrap py-1.5 pr-3 tabular-nums">
+                    {f(c)}
+                  </td>
                 ))}
               </tr>
             ))}

@@ -17,7 +17,7 @@ export function shouldRecordServer(status: number, code: string | null): boolean
 }
 
 /** Messages people see as normal flow, even when shown as a red toast. */
-const FLOW_CODES = new Set(["SIGNUP_REQUIRED", "RATE_LIMITED", "VOTING_CLOSED", "POST_REQUIRED", "LOOPS_OPEN", "LIMIT_REACHED", "UNAUTHORIZED", "NOT_FOUND", "INSUFFICIENT_POINTS", "BLOCKED_WORDS", "OWN_BATTLE"]);
+const FLOW_CODES = new Set(["SIGNUP_REQUIRED", "RATE_LIMITED", "VOTING_CLOSED", "POST_REQUIRED", "EMAIL_REQUIRED", "LOOPS_OPEN", "LIMIT_REACHED", "UNAUTHORIZED", "NOT_FOUND", "INSUFFICIENT_POINTS", "BLOCKED_WORDS", "OWN_BATTLE"]);
 export function isFlowCode(code: string | null | undefined): boolean {
   return !!code && FLOW_CODES.has(code);
 }

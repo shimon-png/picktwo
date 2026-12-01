@@ -67,7 +67,7 @@ export default async function VotePage({ searchParams }: { searchParams: Promise
       }
       />
       <Tutorial signedIn={!!viewer.user} accountSeen={!!viewer.user?.tourSeenAt} />
-      {postFirst && <OpenPostGate />}
+      {postFirst && <OpenPostGate mode={postFirst} />}
     </>
   );
 }

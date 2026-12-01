@@ -244,6 +244,13 @@ export const ECONOMY_DEFAULTS = {
    */
   postGateTestPct: 100,
   postGateAfter: 2,
+  /**
+   * Gate timing × email lock test (services/gate-email-rules.ts, Alex + Shimon Dec 1 2026): six equal groups, the
+   * post wall after 2 / 3 / 4 votes × the email box after a guest posts optional / required. Starts by itself at
+   * this New York minute (YYYYMMDDHHmm; 202612012359 = Dec 1 2026 11:59 PM); only people first seen from then on
+   * join. 0 = off.
+   */
+  gateEmailTestFrom: 202612012359,
   /** Group B: the closable sign-up dialog shows again every this many votes after the free ones. */
   softGateEvery: 5,
   /** Close the loop (docs/rules/close-the-loop-and-experts.md): longest a battle can run, in hours (5 days). */

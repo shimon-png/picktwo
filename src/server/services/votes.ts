@@ -6,6 +6,7 @@ import { assertCleanText } from "../moderation";
 import { awardPoints, votePointsToday } from "./points";
 import { gateArm } from "./gate-test";
 import { postGateCheck, postRequiredError } from "./post-gate";
+import { emailRequiredError } from "./gate-email";
 import { aboutAfterVote, likeYouFor, moveDeviceAnswers } from "./about";
 import { tasteProfileFor, voteTotal } from "./taste-profile";
 import { mindAfterVote } from "./mind";
@@ -121,6 +122,7 @@ async function castVoteOnce(slug: string, viewer: VoteViewer, input: VoteInput) 
       }
     } else {
       isNew = true;
+      if (!postGate.emailAllow) throw emailRequiredError();
       if (!postGate.allow) throw postRequiredError();
       // Signed-out visitors get a few free votes, then must sign up (the client shows the gate first).
       if (!user) {

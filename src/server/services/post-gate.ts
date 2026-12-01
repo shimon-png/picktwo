@@ -19,6 +19,8 @@ import { getEconomy } from "./config";
 import { adminIds } from "./brain";
 import { guestVotesUsed } from "./votes";
 import { createBattle } from "./battles";
+import { gateEmailArmSafe } from "./gate-email";
+import { armAfter, emailLockDecision } from "./gate-email-rules";
 import { meansP, twoProportionP } from "./gate-test-rules";
 import { POST_GATE_EXPERIMENT, pickPostArm, postGateDecision, summarizePostGate, type PostGateArm, type PostGatePerson } from "./post-gate-rules";
 import { generateHandle } from "@/lib/handles";
@@ -92,17 +94,27 @@ async function votesUsed(v: Viewer): Promise<number> {
  * Before a new vote. `allow` false = refuse it (POST_REQUIRED); `prompt` = show the pop-up after this vote. Pickbot's
  * quick battles are exempt (they're part of a question already being asked).
  */
-export async function postGateCheck(v: Viewer, source: string | undefined): Promise<{ allow: boolean; prompt: boolean }> {
+export type PostGateCheck = { allow: boolean; prompt: boolean; emailAllow: boolean };
+
+export async function postGateCheck(v: Viewer, source: string | undefined): Promise<PostGateCheck> {
   try {
-    const arm = await postGateArm(v);
-    if (arm !== "post") return { allow: true, prompt: false };
+    const [arm, test] = await Promise.all([postGateArm(v), gateEmailArmSafe(v)]);
+    const exempt = source === "pickbot";
+    // Gate timing × email lock test (gate-email-rules.ts): a guest in an "email required" group who has posted gives
+    // an email before voting on. Checked on its own so it holds even if the post wall is turned off.
+    const needPosted = arm === "post" || !!test;
+    if (!needPosted) return { allow: true, prompt: false, emailAllow: true };
     const e = await getEconomy();
-    const [posted, used] = await Promise.all([hasPosted(v), votesUsed(v)]);
-    return postGateDecision({ arm, used, after: e.postGateAfter, posted, exempt: source === "pickbot" });
+    const [posted, used] = await Promise.all([hasPosted(v), arm === "post" ? votesUsed(v) : Promise.resolve(0)]);
+    const { allow: emailAllow } = emailLockDecision({ arm: test, signedIn: !!v.user, posted, exempt });
+    if (arm !== "post") return { allow: true, prompt: false, emailAllow };
+    // The test's group sets when the wall shows (2, 3 or 4 votes); everyone else keeps postGateAfter.
+    const after = test ? armAfter(test) : e.postGateAfter;
+    return { ...postGateDecision({ arm, used, after, posted, exempt }), emailAllow };
   } catch (err) {
     // The test must never break voting.
     console.error("[post gate]", err);
-    return { allow: true, prompt: false };
+    return { allow: true, prompt: false, emailAllow: true };
   }
 }
 
@@ -110,10 +122,13 @@ export function postRequiredError() {
   return new AppError("POST_REQUIRED", "Post a question to continue voting");
 }
 
-/** For pages: does this viewer have to post before voting? (Shows the wall on load instead of on the next tap.) */
-export async function mustPost(v: Viewer): Promise<boolean> {
+/**
+ * For pages: does this viewer have to post (or, having posted, give an email) before voting? Shows that wall on load
+ * instead of on the next tap.
+ */
+export async function mustPost(v: Viewer): Promise<"post" | "email" | null> {
   const r = await postGateCheck(v, "feed");
-  return !r.allow;
+  return !r.emailAllow ? "email" : !r.allow ? "post" : null;
 }
 
 /**
