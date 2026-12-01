@@ -18,7 +18,7 @@ export function DayTable({ daily, ue, listHref, days, trendsHref }: { daily: Top
         </Link>
       </div>
       <Rows
-        head={["Day", "Visitors (people)", "Visits", "Sign-ups", "Sign-up rate", "Votes", "Voters (people)", "Votes per voter", "Votes per visitor", "Battles posted", "Used Pickbot (people)", "Break-even per visitor"]}
+        head={["Day", "Visitors (people)", "Visits", "Sign-ups", "Sign-up rate", "Votes", "Voters (people)", "Votes per voter", "Votes per visitor", "Page views", "Page views per voter", "Page views per sign-up", "Battles posted", "Used Pickbot (people)", "Break-even per visitor"]}
         rows={rows.map((d, i) => {
           const prev = rows[i + 1] ?? daily[i + 1];
           const cell = (kind: BrainListKind, now: number, before: number | undefined) =>
@@ -39,6 +39,9 @@ export function DayTable({ daily, ue, listHref, days, trendsHref }: { daily: Top
             cell("voters", d.voters, prev?.voters),
             <Ratio key="vpv" now={ratio(d.votes, d.voters)} prev={prev && ratio(prev.votes, prev.voters)} />,
             <Ratio key="vpvis" now={ratio(d.votes, d.visitors)} prev={prev && ratio(prev.votes, prev.visitors)} />,
+            <Delta key="pv" now={d.pageviews} prev={prev?.pageviews} />,
+            <Ratio key="pvv" now={ratio(d.pageviews, d.voters)} prev={prev && ratio(prev.pageviews, prev.voters)} />,
+            <Ratio key="pvs" now={ratio(d.pageviews, d.signups)} prev={prev && ratio(prev.pageviews, prev.signups)} />,
             cell("battles", d.posts, prev?.posts),
             cell("askers", d.pickbot, prev?.pickbot),
             dayBreakEven(ue, d),
@@ -48,7 +51,7 @@ export function DayTable({ daily, ue, listHref, days, trendsHref }: { daily: Top
       <p className="text-xs text-zinc-500">
         New York days, newest first; the top row is today so far. Tap any number to see who or what is behind it. The small number is the change from
         the day before. Visitors and Voters are people, so someone active on two days counts on both. Votes per voter = votes ÷ people who voted that day;
-        votes per visitor = votes ÷ everyone who visited. Sign-up rate = sign-ups ÷ visitors that day (the small number is the change in percentage points). Used Pickbot = people who asked Pickbot a question or a follow-up that day. Break-even per visitor = that day&apos;s visitors, visits, votes and sign-ups run through Unit
+        votes per visitor = votes ÷ everyone who visited. Sign-up rate = sign-ups ÷ visitors that day (the small number is the change in percentage points). Page views = pages opened that day (every screen, people and guests); per voter = page views ÷ people who voted that day, per sign-up = page views ÷ sign-ups that day (— when there were none). Used Pickbot = people who asked Pickbot a question or a follow-up that day. Break-even per visitor = that day&apos;s visitors, visits, votes and sign-ups run through Unit
         economics (same prices and serving cost).
       </p>
     </section>

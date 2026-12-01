@@ -14,16 +14,18 @@ const METRICS: { key: string; label: string; kind: BrainListKind; fmt: FmtKey; v
   { key: "voted", label: "% who voted", kind: "voters", fmt: "pct0", value: (d) => (d.visitors ? d.voters / d.visitors : null) },
   { key: "signups", label: "Sign-ups", kind: "signups", fmt: "int", value: (d) => d.signups },
   { key: "signupRate", label: "Sign-up rate", kind: "signups", fmt: "pct1", value: (d) => (d.visitors ? d.signups / d.visitors : null) },
+  { key: "pvVoter", label: "Page views per voter", kind: "voters", fmt: "dec1", value: (d) => (d.voters ? d.pageviews / d.voters : null) },
+  { key: "pvSignup", label: "Page views per sign-up", kind: "signups", fmt: "dec1", value: (d) => (d.signups ? d.pageviews / d.signups : null) },
   { key: "posts", label: "Battles posted", kind: "battles", fmt: "int", value: (d) => d.posts },
   { key: "be", label: "Break-even per visitor", kind: "visitors", fmt: "money", value: (d, be) => be(d) },
 ];
-type Day = { day: string; visitors: number; visits: number; signups: number; votes: number; voters: number; posts: number };
+type Day = { day: string; visitors: number; visits: number; signups: number; votes: number; voters: number; posts: number; pageviews: number };
 
 export async function TrendsTab({ days, view, metric }: TabProps & { metric?: string }) {
   const listHref = makeListHref(days, view);
   const scope = await brainScope(view, Math.max(days, 14));
   const [rawDaily, ba, ue] = await Promise.all([dailyNumbers(scope), beforeAfterStats(view), ueBasics()]);
-  const daily: Day[] = rawDaily.map((d) => ({ day: d.day, visitors: Number(d.visitors), visits: Number(d.visits), signups: Number(d.signups), votes: Number(d.votes), voters: Number(d.voters), posts: Number(d.posts) }));
+  const daily: Day[] = rawDaily.map((d) => ({ day: d.day, visitors: Number(d.visitors), visits: Number(d.visits), signups: Number(d.signups), votes: Number(d.votes), voters: Number(d.voters), posts: Number(d.posts), pageviews: Number(d.pageviews) }));
   const be = (d: Day) => (d.visitors ? unitEconomics({ ...d, costPerVisitor: ue.costPerVisitor }, ue.assumptions).breakEven : null);
   const oldestFirst = [...daily].reverse();
   const metrics: TrendMetric[] = METRICS.map((m) => ({

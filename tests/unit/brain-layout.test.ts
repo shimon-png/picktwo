@@ -4,22 +4,22 @@ import { DEFAULT_LAYOUT, DEFAULT_ORDER, moveBlock, normalizeLayout, swapBlocks, 
 describe("brain layout", () => {
   it("cleans saved values", () => {
     expect(normalizeLayout(null)).toEqual(DEFAULT_LAYOUT);
-    expect(normalizeLayout({ order: ["funnel", "x", "funnel", "day"], pinned: ["nope"] })).toEqual({ order: ["funnel", "live", "retention", "day", "focus", "tiles"], pinned: [] });
+    expect(normalizeLayout({ order: ["funnel", "x", "funnel", "day"], pinned: ["nope"] })).toEqual({ order: ["funnel", "live", "retention", "day", "pageviews", "focus", "tiles"], pinned: [] });
     // A block added later lands after the block it follows by default.
-    expect(normalizeLayout({ order: ["live", "tiles", "day", "funnel"] }).order).toEqual(["live", "retention", "tiles", "day", "focus", "funnel"]);
+    expect(normalizeLayout({ order: ["live", "tiles", "day", "funnel"] }).order).toEqual(["live", "retention", "tiles", "day", "pageviews", "focus", "funnel"]);
     // Pins are always first.
     expect(normalizeLayout({ order: DEFAULT_ORDER, pinned: ["funnel"] }).order[0]).toBe("funnel");
   });
   it("pins to the top and unpins below the pins", () => {
     const a = togglePin(DEFAULT_LAYOUT, "tiles");
-    expect(a).toEqual({ order: ["tiles", "day", "focus", "funnel", "live", "retention"], pinned: ["tiles"] });
+    expect(a).toEqual({ order: ["tiles", "day", "pageviews", "focus", "funnel", "live", "retention"], pinned: ["tiles"] });
     const b = togglePin(a, "live");
     expect(b.order.slice(0, 2)).toEqual(["live", "tiles"]);
     const c = togglePin(b, "live");
-    expect(c).toEqual({ order: ["tiles", "live", "day", "focus", "funnel", "retention"], pinned: ["tiles"] });
+    expect(c).toEqual({ order: ["tiles", "live", "day", "pageviews", "focus", "funnel", "retention"], pinned: ["tiles"] });
   });
   it("swaps places and carries the pinned slot", () => {
-    expect(swapBlocks(DEFAULT_LAYOUT, "day", "tiles").order).toEqual(["tiles", "focus", "day", "funnel", "live", "retention"]);
+    expect(swapBlocks(DEFAULT_LAYOUT, "day", "tiles").order).toEqual(["tiles", "pageviews", "focus", "day", "funnel", "live", "retention"]);
     const pinned = togglePin(DEFAULT_LAYOUT, "focus");
     const s = swapBlocks(pinned, "focus", "live");
     expect(s.order[0]).toBe("live");
@@ -27,7 +27,7 @@ describe("brain layout", () => {
     expect(swapBlocks(DEFAULT_LAYOUT, "day", "day")).toBe(DEFAULT_LAYOUT);
   });
   it("moves one step", () => {
-    expect(moveBlock(DEFAULT_LAYOUT, "focus", -1).order.slice(0, 2)).toEqual(["focus", "day"]);
+    expect(moveBlock(DEFAULT_LAYOUT, "pageviews", -1).order.slice(0, 2)).toEqual(["pageviews", "day"]);
     expect(moveBlock(DEFAULT_LAYOUT, "day", -1)).toBe(DEFAULT_LAYOUT);
   });
 });
