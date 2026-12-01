@@ -1035,6 +1035,10 @@ test("You page: Pickbot first with suggested questions, lime Ask button, Earn ab
   expect(titles[0]).toContain("Pickbot");
   expect(titles.indexOf("Your taste")).toBeLessThan(titles.indexOf("Your battles"));
   expect(titles.at(-1)).toContain("Earn");
+  // Earn sits below the menu list, the last thing above the tab bar.
+  const earnTop = await page.getByRole("heading", { name: "Earn ⚡" }).evaluate((e) => e.getBoundingClientRect().top);
+  const menuTop = await page.getByRole("link", { name: "Settings" }).evaluate((e) => e.getBoundingClientRect().top);
+  expect(earnTop).toBeGreaterThan(menuTop);
   // New questions to ask (fake AI under e2e), not their old ones; a tap fills Pickbot's box.
   const first = page.getByTestId("pickbot-suggestion").first();
   await expect(first).toBeVisible();

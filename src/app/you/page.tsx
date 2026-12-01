@@ -299,24 +299,6 @@ export default async function YouPage() {
           />
         )}
       </section>
-      <section>
-        <h2 className="mb-2.5 text-[22px]">Earn ⚡</h2>
-        <ul className="space-y-1.5">
-          {earn.map(([tone, Icon, label, n]) => (
-            <li key={label} className={cn("flex items-center gap-3 rounded-lg px-3 py-2.5", TONE_CLASSES[tone].soft)}>
-              <span className={cn("flex size-7 items-center justify-center rounded-md", TONE_CLASSES[tone].solid)}>
-                <Icon className="size-4" />
-              </span>
-              <span className="flex-1 text-sm text-ink">{label}</span>
-              <span className="text-sm">+{n}</span>
-            </li>
-          ))}
-        </ul>
-        <p className="mt-2 flex items-start gap-1.5 text-xs text-zinc-500">
-          <Lightbulb className="mt-px size-3.5 shrink-0" aria-hidden /> Bonuses: +{e.loopClosedFastBonus} for closing within {e.loopClosedFastHours}h, +{e.outcomeNotePoints} for an outcome note, +
-          {e.ownerHelpfulPoints} when a poster finds your reason helpful, +{e.calledItPoints} when you called it.
-        </p>
-      </section>
 
       <section className="card divide-y divide-ink/8 overflow-hidden !bg-white shadow-ring">
         {(
@@ -339,6 +321,24 @@ export default async function YouPage() {
             <ChevronRight className="size-4 text-zinc-400" aria-hidden />
           </Link>
         ))}
+      </section>
+      <section>
+        <h2 className="mb-2.5 text-[22px]">Earn ⚡</h2>
+        <ul className="space-y-1.5">
+          {earn.map(([tone, Icon, label, n]) => (
+            <li key={label} className={cn("flex items-center gap-3 rounded-lg px-3 py-2.5", TONE_CLASSES[tone].soft)}>
+              <span className={cn("flex size-7 items-center justify-center rounded-md", TONE_CLASSES[tone].solid)}>
+                <Icon className="size-4" />
+              </span>
+              <span className="flex-1 text-sm text-ink">{label}</span>
+              <span className="text-sm">+{n}</span>
+            </li>
+          ))}
+        </ul>
+        <p className="mt-2 flex items-start gap-1.5 text-xs text-zinc-500">
+          <Lightbulb className="mt-px size-3.5 shrink-0" aria-hidden /> Bonuses: +{e.loopClosedFastBonus} for closing within {e.loopClosedFastHours}h, +{e.outcomeNotePoints} for an outcome note, +
+          {e.ownerHelpfulPoints} when a poster finds your reason helpful, +{e.calledItPoints} when you called it.
+        </p>
       </section>
 
     </div>
