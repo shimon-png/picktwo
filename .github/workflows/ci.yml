@@ -23,6 +23,8 @@ jobs:
       NEXT_PUBLIC_APP_URL: http://localhost:3000
       CRON_SECRET: ci
       DEV_LOGIN: "true"
+      # A test-only admin for the e2e admin flows (low content moderation).
+      ADMIN_EMAILS: admin@test.dev
       # Every e2e user signs in from the same IP; relax rate limits for the test run only.
       E2E_RELAX_RATE_LIMITS: "true"
       # Pickbot answers come from a canned fake (no Claude API key in CI).

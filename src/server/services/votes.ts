@@ -354,6 +354,8 @@ export async function linkDevice(userId: string, deviceId: string) {
       }
     }
     // Questions posted as a guest (post-gate test) become this account's (still anonymous to others).
+    await tx.execute(sql`UPDATE notification SET user_id = ${userId}
+      WHERE user_id IN (SELECT id FROM "user" WHERE guest_device_id = ${deviceId} AND id <> ${userId})`);
     await tx.execute(sql`UPDATE battle SET author_id = ${userId}
       WHERE author_id IN (SELECT id FROM "user" WHERE guest_device_id = ${deviceId} AND id <> ${userId})`);
     await tx.execute(sql`UPDATE skip s SET user_id = ${userId}, device_id = NULL

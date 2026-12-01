@@ -358,6 +358,8 @@ export async function getBattleView(slug: string, viewer: { user: User | null; d
     visibility: b.visibility,
     status: b.status,
     isOpen,
+    /** Low content moderation: an admin paused it (not in the deck, no voting) until the poster relaunches it. */
+    paused: b.status === "PAUSED",
     deadline: b.deadline.toISOString(),
     createdAt: b.createdAt.toISOString(),
     // "Post anonymously": only the poster sees it's theirs; everyone else (admins too) sees "Anonymous".
@@ -386,7 +388,7 @@ export async function getBattleView(slug: string, viewer: { user: User | null; d
     canEdit: realOwner && totalVotes === 0 && isOpen,
     /** Boost / close / delete: the signed-in poster only (a guest poster just sees results and sharing). */
     canManage: realOwner,
-    canReportOutcome: (realOwner || !!askerThreadId) && (!isOpen || totalVotes >= economy.minVotesForLoop),
+    canReportOutcome: (realOwner || !!askerThreadId) && b.status !== "PAUSED" && (!isOpen || totalVotes >= economy.minVotesForLoop),
     loopEligible: totalVotes >= economy.minVotesForLoop,
     minVotesForLoop: economy.minVotesForLoop,
     boostCost: economy.boostCost,

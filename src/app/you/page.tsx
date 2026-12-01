@@ -112,7 +112,7 @@ export default async function YouPage() {
   const next = nextTier(user.correctPicks, e);
   const blocked = !canPostBattle(unreported, e.maxUnreportedBattles);
   const t = pointsTier(user.ppBalance, e.tierHighAt, e.tierTopAt);
-  const awaiting = mine.filter((b) => b.status !== "OPEN" && !b.outcome);
+  const awaiting = mine.filter((b) => b.status !== "OPEN" && b.status !== "PAUSED" && !b.outcome);
   // Two groups, newest first: Active (still voting, by when posted) and Closed (by when voting ended).
   const live = mine.filter((b) => b.status === "OPEN");
   // Closed: still waiting for your pick first (inbox-style, Alex Nov 28), then by when voting ended.
@@ -358,7 +358,9 @@ function BattleRow({
 }) {
   const votes = b.votesA + b.votesB;
   const picked = b.outcome ? (b.outcome.chosen === "A" ? b.labelA : b.outcome.chosen === "B" ? b.labelB : "neither") : null;
-  const status = picked
+  const status = b.status === "PAUSED"
+    ? "Paused · not enough content, tap to relaunch"
+    : picked
     ? `Loop closed · picked ${picked}`
     : awaiting
       ? "Waiting for your pick · close the loop"

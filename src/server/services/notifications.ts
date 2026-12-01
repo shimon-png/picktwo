@@ -13,7 +13,8 @@ export type NotificationType =
   | "POINTS"
   | "DM_REQUEST"
   | "DM_ACCEPTED"
-  | "PICKBOT_RESULTS";
+  | "PICKBOT_RESULTS"
+  | "BATTLE_PAUSED";
 
 export async function notify(tx: DbOrTx, userId: string, type: NotificationType, payload: Record<string, unknown>) {
   await tx.insert(notifications).values({ userId, type, payload });

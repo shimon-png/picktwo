@@ -55,7 +55,7 @@ export function openLoopsWhere(economy: Economy, now = new Date()) {
   const cutoff = new Date(now.getTime() - economy.openLoopGraceHours * 3600_000);
   return and(
     lt(battles.deadline, cutoff),
-    notInArray(battles.status, ["DELETED", "HIDDEN"]),
+    notInArray(battles.status, ["DELETED", "HIDDEN", "PAUSED"]),
     sql`${battles.votesA} + ${battles.votesB} >= ${economy.minVotesForLoop}`,
     isNull(outcomes.id),
   );
@@ -91,7 +91,7 @@ export async function openLoopCountsFor(authorIds: string[], economy: Economy): 
 export function unreportedWhere(now = new Date()) {
   return and(
     or(eq(battles.status, "CLOSED"), lt(battles.deadline, now)),
-    notInArray(battles.status, ["DELETED", "HIDDEN"]),
+    notInArray(battles.status, ["DELETED", "HIDDEN", "PAUSED"]),
     sql`${battles.votesA} + ${battles.votesB} > 0`,
     isNull(outcomes.id),
   );
@@ -134,7 +134,7 @@ export async function awaitingOutcome(userId: string) {
       and(
         eq(battles.authorId, userId),
         lt(battles.deadline, new Date()),
-        notInArray(battles.status, ["DELETED", "HIDDEN"]),
+        notInArray(battles.status, ["DELETED", "HIDDEN", "PAUSED"]),
         isNull(outcomes.id),
       ),
     )

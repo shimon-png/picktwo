@@ -260,3 +260,13 @@ export function dmRequest(o: { name: string; url: string }): Built {
     text: `${o.name}, who follows you, wants to send you a message: ${o.url}`,
   };
 }
+
+/** Low content moderation (Shimon, Dec 1 2026): an admin paused the battle. Wording is Shimon's. */
+export function battlePaused(o: { title: string; url: string }): Built {
+  return {
+    subject: "Your battle was paused",
+    preheader: "There wasn't enough content for voters to make a decision.",
+    body: `${h1("Your battle was paused")}${p(`“${esc(o.title)}”`, true)}${p("Your battle was paused because there was not enough content for voters to make a decision. Please relaunch it if you want to get more votes.", true)}${btn(o.url, "See your battle")}`,
+    text: `Your battle "${o.title}" was paused because there was not enough content for voters to make a decision. Please relaunch it if you want to get more votes: ${o.url}`,
+  };
+}
