@@ -379,7 +379,7 @@ export function BattleClient({ initial, signedIn, shareUrl, source = "link" }: {
         </section>
       )}
 
-      {v.isOwner && !v.outcome && !v.canReportOutcome && v.isOpen && (
+      {v.canManage && !v.outcome && !v.canReportOutcome && v.isOpen && (
         <p className="card p-3.5 text-[13px] text-zinc-600">
           Once you have {v.minVotesForLoop}+ votes or the deadline passes, you can close the loop and earn +{loopPoints} ⚡.
         </p>
@@ -391,6 +391,7 @@ export function BattleClient({ initial, signedIn, shareUrl, source = "link" }: {
           <h2 className="text-[22px]">Get more votes</h2>
           <CopyLink url={shareUrl} />
           <ShareGrid url={shareUrl} title={v.title} />
+          {v.canManage && (
           <div className="flex flex-wrap gap-1 pt-1">
             {v.outcome && (
               <Link href={`/b/${v.slug}/report`} className="btn-ghost !px-2.5 !py-1.5 text-sm">
@@ -416,6 +417,7 @@ export function BattleClient({ initial, signedIn, shareUrl, source = "link" }: {
               <Trash2 className="size-4" aria-hidden /> Delete
             </button>
           </div>
+          )}
         </section>
       )}
 

@@ -22,7 +22,7 @@ export function reportError(kind: Kind, message: string, extra: { code?: string;
     if ((recent.get(key) ?? 0) > now - 30_000) return;
     recent.set(key, now);
     if (++sent > MAX_PER_LOAD) return;
-    const body = JSON.stringify({ kind, message: String(message).slice(0, 1000), code: extra.code, status: extra.status, path: location.pathname, meta: extra.meta });
+    const body = JSON.stringify({ kind, message: String(message).slice(0, 1000), code: extra.code == null ? undefined : String(extra.code), status: extra.status, path: location.pathname, meta: extra.meta });
     const blob = new Blob([body], { type: "application/json" });
     if (navigator.sendBeacon?.("/api/errors", blob)) return;
     fetch("/api/errors", { method: "POST", headers: { "content-type": "application/json" }, body, keepalive: true }).catch(() => {});
