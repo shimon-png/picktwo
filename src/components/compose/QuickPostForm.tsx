@@ -78,11 +78,17 @@ export function QuickPostForm({ signedIn, next, emailed = false }: { signedIn: b
               next={next}
               soft
               emailOnly
-              headline={{ badge: "Optional", title: "Get an email when the results are in?", sub: "Enter your email and we’ll tell you how people voted. Your question stays anonymous." }}
+              headline={{ badge: "Don’t miss the verdict", title: "Get an email when the results are in?", sub: "Enter your email and we’ll tell you how people voted. Your question stays anonymous." }}
             />
           </div>
         )}
-        <a href={next} className="btn-primary w-full !py-3 text-[16px]">
+        {/* Alex, Dec 1: we want the email, so for guests "Keep voting" is a quiet outline with green text, not a big
+            lime button that out-shouts "Email me a code". Signed-in people have nothing else to do, so it stays primary. */}
+        <a
+          href={next}
+          className={signedIn ? "btn-primary w-full !py-3 text-[16px]" : "btn-outline !border-green/40 !bg-transparent px-6 !py-2 text-[15px] font-semibold !text-green"}
+          data-testid="quick-post-keep-voting"
+        >
           Keep voting
         </a>
         <a href={`/b/${done}`} className="text-[14px] text-accent">
