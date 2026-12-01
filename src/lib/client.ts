@@ -38,7 +38,8 @@ export type Toast = { id: number; text: string; tone?: "default" | "pp" | "error
 
 /** An API path without query and with ids collapsed, for grouping errors. */
 function apiRoute(path: string) {
-  return path.split("?")[0].replace(/\/[A-Za-z0-9_-]*\d[A-Za-z0-9_-]{4,}/g, "/[id]").slice(0, 100);
+  // Any 6+ character segment with a digit is an id (slugs like "mCfN0GFG" too, wherever the digit is).
+  return path.split("?")[0].replace(/\/(?=[A-Za-z0-9_-]*\d)[A-Za-z0-9_-]{6,}(?=\/|$)/g, "/[id]").slice(0, 100);
 }
 
 export function toast(text: string, tone: Toast["tone"] = "default") {
