@@ -382,6 +382,14 @@ export function SwipeDeck({
         setResult(null);
         return false;
       }
+      // Your own battle slipped into the deck (stale cache): move on quietly, no red error.
+      if (e instanceof ApiError && e.code === "OWN_BATTLE") {
+        setVoted(null);
+        setResult(null);
+        markDone(card.id);
+        advance(-1);
+        return false;
+      }
       if (e instanceof ApiError && e.code === "SIGNUP_REQUIRED") {
         setVoted(null);
         setResult(null);

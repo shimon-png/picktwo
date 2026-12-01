@@ -63,13 +63,13 @@ async function castVoteOnce(slug: string, viewer: VoteViewer, input: VoteInput) 
   if (!b) throw new AppError("NOT_FOUND", "Battle not found");
   await assertCanView(b, viewer.user);
   if (b.status !== "OPEN") throw new AppError("VOTING_CLOSED", "Voting has closed on this battle");
-  if (viewer.user?.id === b.authorId) throw new AppError("FORBIDDEN", "You can't vote on your own battle");
+  if (viewer.user?.id === b.authorId) throw new AppError("OWN_BATTLE", "You can't vote on your own battle");
   if (!viewer.user && !viewer.deviceId) throw new AppError("VALIDATION", "Please enable cookies to vote");
   if (input.reason) assertCleanText(input.reason);
   // A guest can't vote on a question they posted (through their hidden guest account).
   if (!viewer.user && viewer.deviceId) {
     const [own] = await db.select({ id: users.id }).from(users).where(and(eq(users.id, b.authorId), eq(users.guestDeviceId, viewer.deviceId)));
-    if (own) throw new AppError("FORBIDDEN", "You can't vote on your own battle");
+    if (own) throw new AppError("OWN_BATTLE", "You can't vote on your own battle");
   }
 
   const economy = await getEconomy();

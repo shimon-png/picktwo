@@ -82,6 +82,8 @@ export async function getDeck(
         gt(battles.createdAt, new Date(now.getTime() - 7 * 86400_000)),
         visibilityCond,
         user ? sql`${battles.authorId} <> ${user.id}` : sql`true`,
+        // Nor a question this browser posted as a guest (hidden guest account, post-to-keep-voting wall).
+        viewer.deviceId ? sql`${users.guestDeviceId} IS DISTINCT FROM ${viewer.deviceId}` : sql`true`,
         // Your own Pickbot crowd questions (posted as @askedviapickbot) aren't yours to vote on.
         user ? sql`NOT EXISTS (SELECT 1 FROM pickbot_thread pt WHERE pt.battle_id = ${battles.id} AND pt.user_id = ${user.id})` : sql`true`,
         blocked.length ? notInArray(battles.authorId, blocked) : sql`true`,

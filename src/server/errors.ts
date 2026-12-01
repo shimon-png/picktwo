@@ -12,7 +12,8 @@ export type ErrorCode =
   | "UNAVAILABLE"
   | "LIMIT_REACHED"
   | "POST_REQUIRED"
-  | "BLOCKED_WORDS";
+  | "BLOCKED_WORDS"
+  | "OWN_BATTLE";
 
 const STATUS: Record<ErrorCode, number> = {
   VOTING_CLOSED: 409,
@@ -29,6 +30,7 @@ const STATUS: Record<ErrorCode, number> = {
   LIMIT_REACHED: 429,
   POST_REQUIRED: 403,
   BLOCKED_WORDS: 400,
+  OWN_BATTLE: 403,
 };
 
 export class AppError extends Error {

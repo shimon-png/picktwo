@@ -88,6 +88,13 @@ export function PickbotThread({ initial }: { initial: ThreadView }) {
       const res = await fetch(`/api/pickbot/${v.thread.id}/answer`, { method: "POST" });
       if (!res.ok || !res.body) {
         const j = await res.json().catch(() => ({}));
+        // Already answered (another tab or a double start): just show it.
+        if (j?.error?.code === "CONFLICT") {
+          await refresh();
+          setStream(null);
+          started.current = false;
+          return;
+        }
         throw new Error(j?.error?.message ?? "Something went wrong");
       }
       const reader = res.body.getReader();

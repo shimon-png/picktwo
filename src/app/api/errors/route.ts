@@ -7,7 +7,7 @@ import { recordError } from "@/server/services/errors";
 const input = z.object({
   kind: z.enum(["crash", "promise", "toast", "fetch"]),
   message: z.string().max(1000),
-  code: z.string().max(40).optional(),
+  code: z.coerce.string().max(40).optional(),
   status: z.number().int().min(0).max(999).optional(),
   path: z.string().max(300),
   meta: z.record(z.unknown()).refine((m) => JSON.stringify(m).length <= 2000, "meta too large").optional(),
