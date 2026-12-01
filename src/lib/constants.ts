@@ -324,6 +324,12 @@ export const ECONOMY_DEFAULTS = {
   engagedMinVoteDays: 3,
   /** …within this many days of signing up. */
   engagedWindowDays: 14,
+  /**
+   * SEO (lib/seo.ts, Shimon Dec 1 2026): a closed public battle page is indexed by search engines (and listed in
+   * /sitemap.xml) only with at least this many real (non-seed) votes. Thinner pages are noindex so they can't drag
+   * the site down.
+   */
+  seoIndexMinVotes: 10,
 } as const;
 export type Economy = { -readonly [K in keyof typeof ECONOMY_DEFAULTS]: number };
 

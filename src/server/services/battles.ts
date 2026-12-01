@@ -1,4 +1,5 @@
 import { after } from "next/server";
+import { resultsPublic } from "@/lib/seo";
 import { PICKBOT_HANDLE, PICKBOT_NAME } from "@/lib/pickbot";
 import { ANON_NAME, isAnon } from "@/lib/anon";
 import { tagBattle } from "./tagging";
@@ -288,6 +289,8 @@ export type ReasonView = {
   ownerHelpful: boolean;
   markedByMe: boolean;
   mine: boolean;
+  /** When the vote (and its reason) was made, ISO. */
+  at: string;
 };
 
 export type BattleView = Awaited<ReturnType<typeof getBattleView>>;
@@ -326,8 +329,9 @@ export async function getBattleView(slug: string, viewer: { user: User | null; d
   // A Pickbot crowd battle is posted under @askedviapickbot; the asker sees it as theirs (results, link back to the chat).
   const askerThreadId = !isOwner && viewer.user && b.tags?.pickbot ? await pickbotThreadFor(b.id, viewer.user.id) : null;
   const isOpen = b.status === "OPEN";
-  // Results (split, Expert score, reasons) only for the poster and people who voted on it, even after it closes (Alex, Nov 22).
-  const showResults = isOwner || !!askerThreadId || !!myVote;
+  // Results (split, Expert score, reasons) for the poster and people who voted on it (Alex, Nov 22), and for everyone
+  // once the battle has closed: a closed battle is a public "verdict" page (Shimon, Dec 1, SEO; `resultsPublic()`).
+  const showResults = isOwner || !!askerThreadId || !!myVote || resultsPublic(b);
   const results = showResults ? pct(b.votesA, b.votesB) : null;
 
   let reasons: { A: ReasonView[]; B: ReasonView[] } = { A: [], B: [] };
@@ -415,6 +419,7 @@ async function getReasons(b: Battle, viewer: User | null) {
       voteId: votes.id,
       side: votes.side,
       text: votes.reason,
+      at: votes.createdAt,
       userId: votes.userId,
       name: users.name,
       handle: users.handle,
@@ -462,6 +467,7 @@ async function getReasons(b: Battle, viewer: User | null) {
       ownerHelpful: r.ownerHelpful,
       markedByMe: mine.has(r.voteId),
       mine: !!viewer && r.userId === viewer.id,
+      at: r.at.toISOString(),
     });
   }
   const score = (r: ReasonView) => r.helpful + (r.ownerHelpful ? 2 : 0);

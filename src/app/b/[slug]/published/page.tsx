@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { battlePath, slugFromParam } from "@/lib/seo";
 import { notFound, redirect } from "next/navigation";
 import { CheckCircle2, ShieldCheck, X, Zap } from "lucide-react";
 import { getCurrentUser, isAdmin } from "@/server/viewer";
@@ -16,7 +17,7 @@ export const metadata = { title: "Your battle is live" };
 export const dynamic = "force-dynamic";
 
 export default async function PublishedPage({ params }: { params: Promise<{ slug: string }> }) {
-  const { slug } = await params;
+  const slug = slugFromParam((await params).slug);
   const user = await getCurrentUser();
   if (!user) redirect(`/signin?callbackUrl=/b/${slug}`);
   const b = await getBattleRow(slug);
@@ -26,7 +27,7 @@ export default async function PublishedPage({ params }: { params: Promise<{ slug
   const [author] = postedAs ? await db.select({ handle: users.handle }).from(users).where(eq(users.id, b.authorId)) : [null];
   const economy = await getEconomy();
   const t = pointsTier(user.ppBalance, economy.tierHighAt, economy.tierTopAt);
-  const url = appUrl(`/b/${slug}`);
+  const url = appUrl(battlePath(slug, b.title));
   const close = (
     <div className="flex justify-end">
       <Link href="/you" className="-mr-2 rounded-lg p-2 text-ink hover:bg-surface" aria-label="Close, go to your battles">

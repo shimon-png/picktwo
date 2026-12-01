@@ -1,4 +1,5 @@
 import { notFound, redirect } from "next/navigation";
+import { slugFromParam } from "@/lib/seo";
 import { eq } from "drizzle-orm";
 import { getCurrentUser } from "@/server/viewer";
 import { getBattleRow, pickbotThreadFor } from "@/server/services/battles";
@@ -10,7 +11,7 @@ import { ReportBackForm } from "@/components/battle/ReportBackForm";
 export const metadata = { title: "Close the loop" };
 
 export default async function ReportPage({ params, searchParams }: { params: Promise<{ slug: string }>; searchParams: Promise<{ c?: string }> }) {
-  const { slug } = await params;
+  const slug = slugFromParam((await params).slug);
   const { c } = await searchParams;
   const user = await getCurrentUser();
   if (!user) redirect(`/signin?callbackUrl=${encodeURIComponent(`/b/${slug}/report${c ? `?c=${c}` : ""}`)}`);
