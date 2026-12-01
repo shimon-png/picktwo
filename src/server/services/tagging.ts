@@ -104,8 +104,14 @@ export async function tagBattle(battleId: string): Promise<BrainTags | null> {
   }
 }
 
-/** Battles still needing tags: none yet, or older tags without the taste axes (re-tagged once). */
-const NEEDS_TAGS = sql`NOT COALESCE(${battles.tags}->'brain' ? 'axes', false)`;
+/** A real person's battle (not a seed or an "asking" preset): these also need the question type (Dec 1 2026). */
+const REAL_ASK = sql`(${battles.id} NOT LIKE 'seed\_%' AND ${battles.id} NOT LIKE 'ask\_%')`;
+const NO_QTYPE = sql`NOT COALESCE(${battles.tags}->'brain' ? 'qtype', false)`;
+/**
+ * Battles still needing tags: none yet, older tags without the taste axes, or a real person's battle tagged before
+ * the question type existed (each re-tagged once).
+ */
+const NEEDS_TAGS = sql`(NOT COALESCE(${battles.tags}->'brain' ? 'axes', false) OR (${REAL_ASK} AND ${NO_QTYPE}))`;
 
 export async function untaggedCount(): Promise<number> {
   const [r] = await db.execute<{ n: number }>(sql`SELECT count(*)::int AS n FROM battle WHERE status <> 'DELETED' AND ${NEEDS_TAGS}`);
@@ -123,7 +129,7 @@ export async function tagUntagged(limit = 25, parallel = 5): Promise<{ tagged: n
     .select({ id: battles.id })
     .from(battles)
     .where(and(ne(battles.status, "DELETED"), NEEDS_TAGS))
-    .orderBy(sql`CASE WHEN ${battles.status} = 'OPEN' THEN 0 ELSE 1 END`, sql`(${battles.votesA} + ${battles.votesB}) DESC`, sql`${battles.createdAt} DESC`)
+    .orderBy(sql`CASE WHEN ${REAL_ASK} AND ${NO_QTYPE} THEN 0 ELSE 1 END`, sql`CASE WHEN ${battles.status} = 'OPEN' THEN 0 ELSE 1 END`, sql`(${battles.votesA} + ${battles.votesB}) DESC`, sql`${battles.createdAt} DESC`)
     .limit(limit);
   let tagged = 0;
   let failed = 0;

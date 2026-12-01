@@ -6,15 +6,17 @@
  */
 import { and, eq, sql } from "drizzle-orm";
 import { db } from "../db";
-import { devices, experimentAssignments, type User } from "../db/schema";
+import { experimentAssignments, type User } from "../db/schema";
 import { getEconomy } from "./config";
 import { adminIds } from "./brain";
-import { isAdmin } from "../viewer";
-import { TOPICS_EXPERIMENT, pickTopicsArm, summarizeTopicsTest, type TopicsArm, type TopicsVisitor } from "./topics-test-rules";
+import { deviceIsBrandNew, isAdmin } from "../viewer";
+import { TOPICS_EXPERIMENT, pickTopicsArm, topicsJoin, summarizeTopicsTest, type TopicsArm, type TopicsVisitor } from "./topics-test-rules";
 
 /**
- * This viewer's group. Only browsers new to us join the test (no account linked, no votes or skips yet); everyone
- * else keeps the old deck. A signed-in person keeps the group their browser got as a guest.
+ * This viewer's group. A browser joins the test once it comes back with its cookie (so crawlers and link previews
+ * that keep no cookies never join), isn't linked to an account, and is new to us (first seen within
+ * TOPICS_NEW_MINUTES; votes on the page it landed on don't matter). Everyone else keeps the old deck. A signed-in
+ * person keeps the group their browser got as a guest. Rules: topicsJoin() in topics-test-rules.ts.
  */
 export async function topicsArm(viewer: { user: User | null; deviceId: string | null }): Promise<TopicsArm> {
   if (isAdmin(viewer.user)) return "topics";
@@ -28,12 +30,16 @@ export async function topicsArm(viewer: { user: User | null; deviceId: string | 
   if (process.env.E2E_RELAX_RATE_LIMITS === "true" && !deviceId.includes("topics")) return "control";
   const { topicsTestPct } = await getEconomy();
   if (topicsTestPct <= 0) return "control";
-  const [d] = await db.select({ userId: devices.userId }).from(devices).where(eq(devices.id, deviceId));
-  if (d?.userId) return "control";
-  const [old] = await db.execute<{ yes: boolean }>(sql`
-    SELECT (EXISTS (SELECT 1 FROM vote WHERE device_id = ${deviceId}) OR EXISTS (SELECT 1 FROM skip WHERE device_id = ${deviceId})) AS yes`);
-  if (old?.yes) return "control";
+  const [d] = await db.execute<{ user_id: string | null; mins: number | null }>(sql`
+    SELECT user_id, EXTRACT(EPOCH FROM (now() - created_at)) / 60 AS mins FROM device WHERE id = ${deviceId}`);
+  const join = topicsJoin({
+    brandNew: await deviceIsBrandNew(),
+    linked: !!d?.user_id,
+    firstSeenMinutesAgo: d?.mins == null ? null : Number(d.mins),
+  });
+  if (join === "skip") return "control";
   const arm = pickTopicsArm(deviceId, topicsTestPct);
+  if (join === "preview") return arm;
   await db.insert(experimentAssignments).values({ experiment: TOPICS_EXPERIMENT, unitId: deviceId, arm }).onConflictDoNothing();
   const [row] = await db.select({ arm: experimentAssignments.arm }).from(experimentAssignments).where(where);
   return (row?.arm as TopicsArm) ?? arm;
@@ -64,6 +70,7 @@ export async function topicsTestResults() {
       WHERE a.experiment = ${TOPICS_EXPERIMENT} AND ${notAdmin}
         AND NOT EXISTS (SELECT 1 FROM analytics_event b WHERE b.device_id = a.unit_id AND b.name = 'session_start'
           AND COALESCE((b.props->>'bot')::boolean, false))
+        AND EXISTS (SELECT 1 FROM analytics_event h WHERE h.device_id = a.unit_id AND h.name = 'session_start')
     ),
     vv AS (
       SELECT unit_id, count(DISTINCT vid)::int AS n FROM (
@@ -106,6 +113,7 @@ export async function topicsTestResults() {
       WHERE a.experiment = ${TOPICS_EXPERIMENT} AND a.arm = 'topics' AND ${notAdmin}
         AND NOT EXISTS (SELECT 1 FROM analytics_event b WHERE b.device_id = a.unit_id AND b.name = 'session_start'
         AND COALESCE((b.props->>'bot')::boolean, false))
+        AND EXISTS (SELECT 1 FROM analytics_event h WHERE h.device_id = a.unit_id AND h.name = 'session_start')
     )
     SELECT t.topic, COALESCE(p.n, 0)::int AS pickers, COALESCE(v.n, 0)::int AS votes, COALESCE(v.people, 0)::int AS voters
     FROM (SELECT DISTINCT COALESCE(props->>'topic', 'mix') AS topic FROM analytics_event
@@ -122,6 +130,7 @@ export async function topicsTestResults() {
     WHERE ae.name LIKE 'topic\\_%' AND ${notAdmin}
       AND NOT EXISTS (SELECT 1 FROM analytics_event b WHERE b.device_id = a.unit_id AND b.name = 'session_start'
         AND COALESCE((b.props->>'bot')::boolean, false))
+        AND EXISTS (SELECT 1 FROM analytics_event h WHERE h.device_id = a.unit_id AND h.name = 'session_start')
     GROUP BY 1 ORDER BY 1`);
   const [started] = await db.execute<{ at: string | null }>(
     sql`SELECT to_char(min(created_at) AT TIME ZONE 'America/New_York', 'Mon DD, HH12:MI AM') AS at FROM experiment_assignment WHERE experiment = ${TOPICS_EXPERIMENT}`,
