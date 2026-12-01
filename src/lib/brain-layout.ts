@@ -5,7 +5,7 @@
  */
 export const BRAIN_BLOCKS = [
   { id: "day", label: "Day by day" },
-  { id: "focus", label: "Experiment in focus" },
+  { id: "focus", label: "In focus: creators" },
   { id: "tiles", label: "Headline numbers" },
   { id: "funnel", label: "Funnel" },
   { id: "live", label: "Live experiments" },

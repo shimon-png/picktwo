@@ -7,13 +7,14 @@ import { FunnelStrip, KpiTiles } from "./top";
 import { DayTable } from "./day-table";
 import { BrainBoard } from "./board";
 import { getBrainLayout } from "@/server/services/brain-layout";
-import { LiveTests, PostGateTop, loadTests } from "./tests";
+import { LiveTests, loadTests } from "./tests";
 import { TrendsTab } from "./tabs/trends";
 import { GrowthTab } from "./tabs/growth";
 import { DeckTab } from "./tabs/deck";
 import { ExperimentsTab } from "./tabs/experiments";
 import { FeaturesTab } from "./tabs/features";
 import { PeopleTab } from "./tabs/people";
+import { CreatorsTab, CreatorsTop } from "./tabs/creators";
 import { ChecksTab } from "./tabs/checks";
 
 export const dynamic = "force-dynamic";
@@ -31,6 +32,7 @@ const TABS = [
   { key: "deck", label: "Deck", holds: "engagement score, themes, where bounced visitors left, skips" },
   { key: "experiments", label: "Experiments", holds: "every A/B test and holdout" },
   { key: "features", label: "Features", holds: "Pickbot, about-you cards, \u201cWhat\u2019s on your mind\u201d, taste profiles" },
+  { key: "creators", label: "Creators", holds: "people who posted a battle or asked Pickbot: do they come back, vote more, post again" },
   { key: "people", label: "People", holds: "new sign-ups and real voters one by one, Journey" },
   { key: "checks", label: "Checks", holds: "number checks, the old tile grid, where votes were made, raw tables" },
 ] as const;
@@ -107,6 +109,7 @@ export default async function BrainPage({ searchParams }: { searchParams: Promis
           {tab === "deck" && <DeckTab {...props} />}
           {tab === "experiments" && <ExperimentsTab {...props} />}
           {tab === "features" && <FeaturesTab {...props} />}
+          {tab === "creators" && <CreatorsTab {...props} />}
           {tab === "people" && <PeopleTab {...props} />}
           {tab === "checks" && <ChecksTab {...props} />}
         </div>
@@ -121,7 +124,7 @@ async function TopScreen({ days, view }: { days: number; view: BrainView }) {
   const journeyHref = (step: string) => `/admin/journey?days=${days}${view === "all" ? "&view=all" : ""}${step ? `&step=${encodeURIComponent(step)}` : ""}#people`;
   const testHref = (id: string) => `/admin/brain?tab=experiments&days=${days}${view === "all" ? "&view=all" : ""}${id ? `#test-${id}` : ""}`;
   // Alex, Dec 1: every top-screen section folds away (per browser) and can be pinned / dragged to swap (order shared by
-  // all admins, `BrainBoard`). Default order is Shimon's (Dec 1): Day by day, experiment in focus, then the tiles.
+  // all admins, `BrainBoard`). Default order is Shimon's (Dec 1): Day by day, the in-focus block (creators since Alex, Dec 1), then the tiles.
   return (
     <BrainBoard
       layout={{ order: layout.order, pinned: layout.pinned }}
@@ -129,8 +132,8 @@ async function TopScreen({ days, view }: { days: number; view: BrainView }) {
       blocks={{
         day: <DayTable daily={top.daily} ue={top.ue} listHref={listHref} days={days} trendsHref={`/admin/brain?tab=trends&days=${days}${view === "all" ? "&view=all" : ""}`} />,
         focus: (
-          <Suspense fallback={<p className="card p-4 text-sm text-zinc-500">Loading the post-to-keep-voting experiment…</p>}>
-            <PostGateTop />
+          <Suspense fallback={<p className="card p-4 text-sm text-zinc-500">Loading creators…</p>}>
+            <CreatorsTop view={view} href={`/admin/brain?tab=creators&days=${days}${view === "all" ? "&view=all" : ""}`} />
           </Suspense>
         ),
         tiles: (
