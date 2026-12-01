@@ -8,5 +8,5 @@ export const dynamic = "force-dynamic";
 export default async function QuickPostPage({ searchParams }: { searchParams: Promise<{ next?: string }> }) {
   const [{ user }, sp] = await Promise.all([getViewer(), searchParams]);
   const next = sp.next && sp.next.startsWith("/") && !sp.next.startsWith("//") ? sp.next : "/vote";
-  return <QuickPostForm signedIn={!!user} next={next} />;
+  return <QuickPostForm signedIn={!!user} next={next} emailed={!!user?.email && user.notifyEmail} />;
 }

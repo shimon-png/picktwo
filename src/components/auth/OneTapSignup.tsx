@@ -43,7 +43,8 @@ const HANDLE_RE = /^[a-z0-9_]{3,20}$/;
  */
 export type SignupHeadline = { badge?: string; title: string; sub?: string };
 
-export function OneTapSignup({ next, soft = false, variant, headline }: { next: string; soft?: boolean; variant?: "map"; headline?: SignupHeadline }) {
+/** `emailOnly`: just the email (or Google); username comes from the email, sex/age from the cards (quick post "email me the results"). */
+export function OneTapSignup({ next, soft = false, variant, headline, emailOnly = false }: { next: string; soft?: boolean; variant?: "map"; headline?: SignupHeadline; emailOnly?: boolean }) {
   const [pre, setPre] = useState<Prefill | null>(null);
   const [step, setStep] = useState<"confirm" | "code">("confirm");
   const [handle, setHandle] = useState("");
@@ -172,6 +173,7 @@ export function OneTapSignup({ next, soft = false, variant, headline }: { next: 
 
       {step === "confirm" && (
         <>
+          {!emailOnly && (
           <ul className="space-y-1.5">
             <Row label={`@${handle || "username"}`} hint="Username" onEdit={() => setEdit(edit === "handle" ? null : "handle")} open={edit === "handle"}>
               <div className="relative">
@@ -212,6 +214,7 @@ export function OneTapSignup({ next, soft = false, variant, headline }: { next: 
               </div>
             </Row>
           </ul>
+          )}
 
           {pre.google && (
             <button type="button" className="btn-cta w-full py-3" onClick={google} disabled={busy || aboutMissing}>
