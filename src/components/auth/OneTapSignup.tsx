@@ -236,7 +236,12 @@ export function OneTapSignup({ next, soft = false, variant, headline, emailOnly 
               onChange={(e) => setEmail(e.target.value)}
               aria-label="Your email"
             />
-            <button className={cn("w-full py-3", pre.google ? "btn-outline" : "btn-cta")} disabled={busy || !email.trim() || !HANDLE_RE.test(handle) || aboutMissing}>
+            {/* Email-only (quick post "email me the results"): the button stays bright before anything is typed, so it
+                reads as the main action; the required email field does the checking (Alex, Dec 1). */}
+            <button
+              className={cn("w-full py-3", pre.google ? "btn-outline" : "btn-cta")}
+              disabled={busy || (!emailOnly && (!email.trim() || !HANDLE_RE.test(handle) || aboutMissing))}
+            >
               {busy ? "Sending…" : "Email me a code"}
             </button>
           </form>
