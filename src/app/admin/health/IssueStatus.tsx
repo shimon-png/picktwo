@@ -11,8 +11,12 @@ const OPTIONS = [
 ] as const;
 
 /** New / Looking / Fixed / Ignore pills for one problem, so Alex and Shimon don't chase the same one. */
-export function IssueStatus({ fingerprint, status }: { fingerprint: string; status: string }) {
-  const [cur, setCur] = useState(status);
+export function IssueStatus({ fingerprint, status, onChange }: { fingerprint: string; status: string; onChange?: (s: string) => void }) {
+  const [cur, setState] = useState(status);
+  const setCur = (s: string) => {
+    setState(s);
+    onChange?.(s);
+  };
   const router = useRouter();
   return (
     <div className="flex flex-wrap gap-1">
