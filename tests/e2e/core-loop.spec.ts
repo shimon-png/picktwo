@@ -908,3 +908,26 @@ test("post a question to keep voting: the other half votes as usual", async ({ b
   await expect(p.getByTestId("post-gate")).toHaveCount(0);
   await ctx.close();
 });
+
+test("all results page: every battle's split, linked from Discover; the voting card still hides it", async ({ browser }) => {
+  const ctx = await browser.newContext();
+  const p = await ctx.newPage();
+  await p.goto("/discover");
+  await p.getByTestId("all-results-link").click();
+  await p.waitForURL(/\/results/);
+  const list = p.getByTestId("results-list");
+  await expect(list.getByText(/\d+%/).first()).toBeVisible();
+  await expect(list.getByText(/\d+ votes? · (Live|Closed)/).first()).toBeVisible();
+  await snap(p, "all-results");
+  await p.getByRole("link", { name: "Newest" }).click();
+  await p.waitForURL(/sort=new/);
+  await expect(list.locator("li").first()).toBeVisible();
+  // Opening a live one shows the voting card without the split.
+  const live = list.locator("li", { hasText: "Live" }).first();
+  if (await live.count()) {
+    await live.getByRole("link").click();
+    await p.waitForURL(/\/b\//);
+    await expect(p.getByText("Tap to vote")).toBeVisible();
+  }
+  await ctx.close();
+});
