@@ -193,11 +193,11 @@ test("post → vote (anon + signed in) → close the loop → called it", async 
   const url = poster.url().split("?")[0];
   await expect(poster.getByRole("link", { name: /priority points/ })).toBeVisible(); // ⚡ pill
 
-  // Anonymous voter: results hidden until vote, then shown (A-4, A-6)
+  // Anonymous voter: results are public before voting too (Shimon, Dec 1), then the vote counts (A-4, A-6)
   const anonCtx = await browser.newContext();
   const anon = await anonCtx.newPage();
   await anon.goto(url);
-  await expect(anon.getByText("Tap to vote")).toBeVisible();
+  await expect(anon.getByText(/0 votes · tap an option to vote/)).toBeVisible();
   await anon.waitForTimeout(1600);
   await anon.getByRole("button", { name: "Vote for Lego Art Set" }).click();
   await expect(anon.getByText(/1\s*vote/)).toBeVisible();

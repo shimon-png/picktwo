@@ -282,6 +282,7 @@ export function BattleClient({ initial, signedIn, shareUrl, source = "link" }: {
               {res.total} vote{res.total === 1 ? "" : "s"}
               {v.relevantVotes && v.relevantVotes.count > 0 && ` · ${v.relevantVotes.count} from parents of ${v.relevantVotes.ageLabel} year olds`}
               {v.myVote && v.isOpen && " · tap the other option to change your vote"}
+              {!v.myVote && v.isOpen && !v.isOwner && !v.askerThreadId && " · tap an option to vote"}
             </>
           ) : v.isOpen && !v.isOwner && !v.askerThreadId ? (
             "Tap to vote — results appear after you pick"

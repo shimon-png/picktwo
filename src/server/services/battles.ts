@@ -319,8 +319,9 @@ export async function getBattleView(slug: string, viewer: { user: User | null; d
   // A Pickbot crowd battle is posted under @askedviapickbot; the asker sees it as theirs (results, link back to the chat).
   const askerThreadId = !isOwner && viewer.user && b.tags?.pickbot ? await pickbotThreadFor(b.id, viewer.user.id) : null;
   const isOpen = b.status === "OPEN";
-  // Results (split, Expert score, reasons) only for the poster and people who voted on it, even after it closes (Alex, Nov 22).
-  const showResults = isOwner || !!askerThreadId || !!myVote;
+  // Results (split, Expert score, reasons) are public on the battle page for everyone, voted or not (Shimon, Dec 1;
+  // replaces Alex's Nov 22 "only the poster and voters" rule). The Vote deck still shows the split only after a pick.
+  const showResults = true;
   const results = showResults ? pct(b.votesA, b.votesB) : null;
 
   let reasons: { A: ReasonView[]; B: ReasonView[] } = { A: [], B: [] };
