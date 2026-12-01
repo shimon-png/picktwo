@@ -1,4 +1,5 @@
 import { ImageResponse } from "next/og";
+import { slugFromParam } from "@/lib/seo";
 import { eq } from "drizzle-orm";
 import { db } from "@/server/db";
 import { battles, options } from "@/server/db/schema";
@@ -8,7 +9,7 @@ export const contentType = "image/png";
 export const alt = "crowdpick.ai battle";
 
 export default async function OG({ params }: { params: Promise<{ slug: string }> }) {
-  const { slug } = await params;
+  const slug = slugFromParam((await params).slug);
   const [b] = await db.select().from(battles).where(eq(battles.slug, slug));
   const opts = b && b.visibility !== "FRIENDS" && b.status !== "HIDDEN" && b.status !== "DELETED" ? await db.select().from(options).where(eq(options.battleId, b.id)) : [];
   const A = opts.find((o) => o.side === "A");

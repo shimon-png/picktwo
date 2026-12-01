@@ -1,15 +1,30 @@
+import type { Metadata } from "next";
 import Link from "next/link";
-import { cn } from "@/lib/utils";
+import { battlePath } from "@/lib/seo";
+import { appUrl, cn } from "@/lib/utils";
 import { listResults, type ResultsSort } from "@/server/services/results";
 
-export const metadata = { title: "All results", description: "See how the crowd voted on every battle." };
+type SP = { sort?: string; page?: string };
+
+// The hub search engines crawl: Most votes page 1 is the canonical; other sorts and longer pages aren't indexed
+// (they repeat it), but their links are still followed. Battles link at their readable address (lib/seo.ts).
+export async function generateMetadata({ searchParams }: { searchParams: Promise<SP> }): Promise<Metadata> {
+  const sp = await searchParams;
+  const main = sp.sort !== "new" && (Number(sp.page) || 1) <= 1;
+  return {
+    title: "All results: how the crowd voted",
+    description: "Every battle on crowdpick.ai and how the crowd split. Real people vote on relationships, money, weddings, family and everyday choices.",
+    alternates: { canonical: appUrl("/results") },
+    robots: main ? undefined : { index: false, follow: true },
+  };
+}
 export const dynamic = "force-dynamic";
 
 /**
  * All battles and how the crowd voted (Shimon, Dec 1 2026). The voting card on /b/[slug] still hides the split until
  * you pick; this page is the separate place to browse results. Data: services/results.ts.
  */
-export default async function ResultsPage({ searchParams }: { searchParams: Promise<{ sort?: string; page?: string }> }) {
+export default async function ResultsPage({ searchParams }: { searchParams: Promise<SP> }) {
   const sp = await searchParams;
   const sort: ResultsSort = sp.sort === "new" ? "new" : "top";
   const page = Math.max(1, Number(sp.page) || 1);
@@ -45,7 +60,7 @@ export default async function ResultsPage({ searchParams }: { searchParams: Prom
             const pb = 100 - pa;
             return (
               <li key={r.slug}>
-                <Link href={`/b/${r.slug}`} className="card block space-y-2.5 p-4">
+                <Link href={battlePath(r.slug, r.title)} className="card block space-y-2.5 p-4">
                   <p className="text-[16px] font-medium leading-snug text-ink">{r.title}</p>
                   {(
                     [

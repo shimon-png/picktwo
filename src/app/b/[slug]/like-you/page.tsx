@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { slugFromParam } from "@/lib/seo";
 import { redirect } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { getCurrentUser } from "@/server/viewer";
@@ -13,7 +14,7 @@ export const metadata = { title: "Voted like you" };
 export const dynamic = "force-dynamic";
 
 export default async function LikeYouPage({ params }: { params: Promise<{ slug: string }> }) {
-  const { slug } = await params;
+  const slug = slugFromParam((await params).slug);
   const user = await getCurrentUser();
   if (!user) redirect(`/signin?callbackUrl=/b/${slug}/like-you`);
   const data = await votedLikeYou(user, slug);
