@@ -91,9 +91,9 @@ export default async function HomePage() {
             <Sparkles className="size-3.5" aria-hidden /> Holiday gift season is here
           </span>
         )}
-        {/* The headline is a tap target too: straight into posting a battle (Alex, Dec 1). */}
+        {/* The headline is a tap target too: straight into posting a battle, no sign-in first; the email ask comes after posting (Alex, Dec 1). */}
         <h1 className="display mx-auto mt-5 max-w-md text-[44px] sm:text-[52px]">
-          <Link href="/signin?callbackUrl=/post" data-track="hero_title">
+          <Link href="/post/quick" data-track="hero_title">
             Can’t decide?{" "}
             <em className="text-b">Ask people like you.</em>
           </Link>
