@@ -11,6 +11,7 @@ const TABS: { href: string; label: string; badge?: "flagged" | "unread" }[] = [
   { href: "/admin/comments", label: "Comments" },
   { href: "/admin/finance", label: "Finance" },
   { href: "/admin/reports", label: "Moderation", badge: "flagged" },
+  { href: "/admin/low-content", label: "Low content" },
   { href: "/admin/battles", label: "Battles" },
   { href: "/admin/messages", label: "Messages", badge: "unread" },
   { href: "/admin/config", label: "Config" },

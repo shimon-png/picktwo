@@ -40,6 +40,8 @@ function render(type: string, p: P): { icon: React.ReactNode; text: React.ReactN
       return { icon: <MessageCircle className="size-5 text-a" />, text: <><b>{String(p.name || `@${p.handle}`)}</b>, who follows you, wants to send you a message</>, href: p.handle ? `/messages/${p.handle}` : "/messages" };
     case "DM_ACCEPTED":
       return { icon: <MessageCircle className="size-5 text-ok" />, text: <><b>{String(p.name || `@${p.handle}`)}</b> accepted your message request</>, href: p.handle ? `/messages/${p.handle}` : "/messages" };
+    case "BATTLE_PAUSED":
+      return { icon: <Bell className="size-5 text-b" />, text: <>Your battle “{title}” was paused because there was not enough content for voters to make a decision. Please relaunch it to get more votes.</>, href: `/b/${slug}` };
     case "PICKBOT_RESULTS":
       return { icon: <Sparkles className="size-5 text-a" />, text: <>The crowd answered your Pickbot question “{title}”</>, href: `/ask/${String(p.threadId)}` };
     default:

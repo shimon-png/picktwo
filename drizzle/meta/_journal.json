@@ -379,6 +379,13 @@
       "when": 1796100525854,
       "tag": "0053_error_explain",
       "breakpoints": true
+    },
+    {
+      "idx": 54,
+      "version": "7",
+      "when": 1796100585854,
+      "tag": "0054_battle_paused",
+      "breakpoints": true
     }
   ]
 }

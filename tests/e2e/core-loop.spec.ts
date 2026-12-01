@@ -934,3 +934,89 @@ test("all results page: every battle's split, linked from Discover; the voting c
   }
   await ctx.close();
 });
+
+/** The e2e admin (ADMIN_EMAILS has admin@test.dev in CI and locally); onboards on first use. */
+async function adminPage(browser: Browser) {
+  const ctx = await browser.newContext();
+  await ctx.addInitScript(() => localStorage.setItem("cp_tour_v1", "seen"));
+  const page = await ctx.newPage();
+  await page.goto("/signin");
+  await page.getByLabel("Your email").fill("admin@test.dev");
+  await page.getByRole("button", { name: "Email me a code" }).click();
+  const hint = await page.getByText(/Dev mode: your code is \d{6}/).textContent();
+  await page.getByLabel("Code").fill(hint!.match(/\d{6}/)![0]);
+  await page.getByRole("button", { name: "Verify" }).click();
+  // A new account gets the username step; a returning one lands back in the app.
+  const pick = page.getByLabel(/Pick a username/);
+  const isNew = await pick.waitFor({ timeout: 6000 }).then(() => true, () => false);
+  if (isNew) await onboard(page, `admin_${stamp}`.slice(0, 20));
+  else await page.waitForURL((u) => !u.pathname.startsWith("/signin"));
+  return page;
+}
+
+test("low content moderation: admin pauses a new battle; out of the deck, its page says why, the poster is told", async ({ browser }) => {
+  // A guest posts from the quick form (no email: told in their browser).
+  const gctx = await browser.newContext();
+  const g = await gctx.newPage();
+  await g.goto("/");
+  const title = `Which one should I get? ${stamp}`;
+  const posted = await g.request.post("/api/post-gate", { data: { title, a: "This", b: "That", adult: true } });
+  expect(posted.status()).toBe(200);
+  const { slug } = (await posted.json()) as { slug: string };
+  // A signed-in poster with an email (told by email).
+  const poster = await newUser(browser, "lowposter");
+  const title2 = `Red or blue? ${stamp}`;
+  const made = await poster.request.post("/api/battles", { data: { title: title2, deadlineHours: 24, options: [{ label: "Red" }, { label: "Blue" }] } });
+  expect(made.status()).toBe(200);
+  const slug2 = ((await made.json()) as { slug: string }).slug;
+
+  const admin = await adminPage(browser);
+  await admin.goto("/admin/low-content");
+  const list = admin.getByTestId("low-content-list");
+  await expect(list.getByText(title)).toBeVisible();
+  admin.on("dialog", (d) => d.accept());
+  const row = list.locator("li", { hasText: title });
+  await row.getByRole("button", { name: "Pause" }).click();
+  await expect(admin.getByText("Paused. The poster will see it in their browser.")).toBeVisible();
+  await expect(row.getByRole("button", { name: "Unpause" })).toBeVisible();
+  await snap(admin, "low-content-admin");
+  const row2 = list.locator("li", { hasText: title2 });
+  await row2.getByRole("button", { name: "Pause" }).click();
+  await expect(admin.getByText("Paused. The poster was emailed.")).toBeVisible();
+
+  // Votes are refused and it's out of everyone's deck.
+  const vctx = await browser.newContext();
+  const viewer = await vctx.newPage();
+  await viewer.goto(`/b/${slug}`);
+  await expect(viewer.getByTestId("paused-banner").getByText("Paused due to not enough content")).toBeVisible();
+  await expect(viewer.getByRole("button", { name: /^Vote for/ })).toHaveCount(0);
+  const refused = await viewer.request.post(`/api/battles/${slug}/vote`, { data: { side: "A" } });
+  expect(refused.status()).toBeGreaterThanOrEqual(400);
+  const feed = (await viewer.request.get("/api/feed?limit=50").then((r) => r.json())).items as { slug: string }[];
+  expect(feed.some((i) => i.slug === slug || i.slug === slug2)).toBe(false);
+
+  // The guest sees the notice once, on their next visit.
+  await g.goto("/vote");
+  const notice = g.getByTestId("paused-notice");
+  await expect(notice.getByText("Your battle was paused because there was not enough content for voters to make a decision.", { exact: false })).toBeVisible();
+  await snap(g, "low-content-notice");
+  await notice.getByRole("button", { name: "Close" }).click();
+  await g.reload();
+  await g.waitForTimeout(1000);
+  await expect(g.getByTestId("paused-notice")).toHaveCount(0);
+
+  // The emailed poster: no pop-up; the page offers a relaunch that opens the composer with the battle filled in.
+  await poster.goto(`/b/${slug2}`);
+  await expect(poster.getByTestId("paused-notice")).toHaveCount(0);
+  await snap(poster, "low-content-owner");
+  await poster.getByRole("button", { name: "Add details and relaunch" }).click();
+  await poster.waitForURL(/\/post$/);
+  await expect(poster.getByText("Red").first()).toBeVisible();
+
+  // Unpause puts it back live.
+  await row.getByRole("button", { name: "Unpause" }).click();
+  await expect(admin.getByText("Back live.")).toBeVisible();
+  await viewer.reload();
+  await expect(viewer.getByTestId("paused-banner")).toHaveCount(0);
+  for (const c of [gctx, vctx]) await c.close();
+});

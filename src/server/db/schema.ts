@@ -20,7 +20,7 @@ const ts = (name: string) => timestamp(name, { mode: "date", withTimezone: true 
 
 export const roleEnum = pgEnum("role", ["USER", "ADMIN"]);
 export const visibilityEnum = pgEnum("visibility", ["PUBLIC", "LINK_ONLY", "FRIENDS"]);
-export const battleStatusEnum = pgEnum("battle_status", ["OPEN", "CLOSED", "DELETED", "HIDDEN"]);
+export const battleStatusEnum = pgEnum("battle_status", ["OPEN", "CLOSED", "DELETED", "HIDDEN", "PAUSED"]);
 export const sideEnum = pgEnum("side", ["A", "B"]);
 export const chosenEnum = pgEnum("chosen", ["A", "B", "NEITHER"]);
 export const thumbEnum = pgEnum("thumb", ["UP", "DOWN"]);
