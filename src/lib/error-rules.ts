@@ -109,6 +109,8 @@ const THIRD_PARTY = [
   /__gCrWeb/, /webkit\.messageHandlers/i, /_AutofillCallbackHandler/, /__firefox__/, /instantSearchSDKJSBridge/i, /WeixinJSBridge/,
   /zaloJSV2/, /\bjsbridge\b/i, /Can't find variable: (gmo|CONFIG|_pcmBridgeCallbackHandler|bytedance)/i, /\bbytedance:\/\//i,
   /(chrome|moz|safari(-web)?)-extension:\/\//i, /ResizeObserver loop/i,
+  // Browser extensions' own messaging (Safari / Chrome web extensions; Shimon, Dec 1 2026): never our code.
+  /\bruntime\.(sendMessage|connect)\b/, /\b(chrome|browser)\.runtime\b/, /Extension context invalidated/i,
 ];
 export function isThirdPartyNoise(message: string | null | undefined, stack?: string | null): boolean {
   const text = `${message ?? ""}\n${stack ?? ""}`;

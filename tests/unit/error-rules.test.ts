@@ -79,4 +79,9 @@ describe("not our bug + explanations", () => {
     expect(x?.priority).toBe("later");
     expect(x?.what).toContain("POST /api/battles/[id]/vote");
   });
+  it("ignores browser extensions' messaging errors", () => {
+    expect(isNotOurBug("Invalid call to runtime.sendMessage(). Tab not found.")).toBe(true);
+    expect(isNotOurBug("Extension context invalidated.")).toBe(true);
+    expect(isNotOurBug("Cannot read properties of undefined (reading 'votesA')")).toBe(false);
+  });
 });
