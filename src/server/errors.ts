@@ -12,6 +12,7 @@ export type ErrorCode =
   | "UNAVAILABLE"
   | "LIMIT_REACHED"
   | "POST_REQUIRED"
+  | "EMAIL_REQUIRED"
   | "BLOCKED_WORDS"
   | "OWN_BATTLE";
 
@@ -29,6 +30,7 @@ const STATUS: Record<ErrorCode, number> = {
   UNAVAILABLE: 503,
   LIMIT_REACHED: 429,
   POST_REQUIRED: 403,
+  EMAIL_REQUIRED: 403,
   BLOCKED_WORDS: 400,
   OWN_BATTLE: 403,
 };

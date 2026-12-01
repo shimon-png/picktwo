@@ -5,6 +5,7 @@ import { Bell, Check, ImagePlus, Loader2, X } from "lucide-react";
 import { api, toast, uploadImage } from "@/lib/client";
 import { logEvent } from "@/lib/events";
 import { OneTapSignup } from "@/components/auth/OneTapSignup";
+import { EMAIL_REQUIRED_HEADLINE } from "@/components/battle/PostGate";
 
 const IDEAS = ["Is it rude to…?", "Should I text him back?", "Which one should I buy?", "Am I wrong for…?"];
 
@@ -12,7 +13,7 @@ const IDEAS = ["Is it rude to…?", "Should I text him back?", "Which one should
  * Very simple "post a question" form (post-to-keep-voting test): the question and two options, nothing else.
  * Signed in: anonymous unless "Show my name". Guests: always anonymous, plus a one-tap 18+ confirmation.
  */
-export function QuickPostForm({ signedIn, next, emailed = false }: { signedIn: boolean; next: string; emailed?: boolean }) {
+export function QuickPostForm({ signedIn, next, emailed = false, emailRequired = false }: { signedIn: boolean; next: string; emailed?: boolean; emailRequired?: boolean }) {
   const [title, setTitle] = useState("");
   const [a, setA] = useState("");
   const [b, setB] = useState("");
@@ -26,8 +27,10 @@ export function QuickPostForm({ signedIn, next, emailed = false }: { signedIn: b
   const [done, setDone] = useState<string | null>(null);
   useEffect(() => logEvent("post_gate_form_shown", { signedIn }), [signedIn]);
   useEffect(() => {
-    if (done && !signedIn) logEvent("post_notify_shown");
-  }, [done, signedIn]);
+    if (done && !signedIn) logEvent("post_notify_shown", { required: emailRequired });
+  }, [done, signedIn, emailRequired]);
+  // Gate timing × email lock test: a guest in an "email required" group can't leave the done screen without an email.
+  const locked = !!done && !signedIn && emailRequired;
 
   const ready = title.trim().length >= 8 && a.trim() && b.trim() && (signedIn || adult) && !uploading;
   async function addPhoto(side: "A" | "B", file: File | undefined) {
@@ -62,7 +65,7 @@ export function QuickPostForm({ signedIn, next, emailed = false }: { signedIn: b
           <Check className="size-8" strokeWidth={3} />
         </span>
         <h1 className="text-[30px] leading-tight">Posted! People are voting on it now.</h1>
-        <p className="text-[15px] text-ink/70">Keep voting as much as you like.</p>
+        {!locked && <p className="text-[15px] text-ink/70">Keep voting as much as you like.</p>}
         {signedIn ? (
           emailed && (
             <p className="flex items-center gap-1.5 text-[14px] text-ink/70">
@@ -73,27 +76,36 @@ export function QuickPostForm({ signedIn, next, emailed = false }: { signedIn: b
           // Shimon, Dec 1: guests can leave an email to hear back. It's the normal email + code sign-up (just the
           // email); linkDevice() moves their anonymous question onto the account, so the usual "results are in"
           // email reaches them. The question stays anonymous to everyone else.
-          <div className="card w-full p-4 text-left" data-testid="post-notify">
+          <div className="card w-full p-4 text-left" data-testid={locked ? "post-notify-required" : "post-notify"}>
             <OneTapSignup
               next={next}
-              soft
+              soft={!locked}
               emailOnly
-              headline={{ badge: "Don’t miss the verdict", title: "Get an email when the results are in?", sub: "Enter your email and we’ll tell you how people voted. Your question stays anonymous." }}
+              headline={
+                locked
+                  ? EMAIL_REQUIRED_HEADLINE
+                  : { badge: "Don’t miss the verdict", title: "Get an email when the results are in?", sub: "Enter your email and we’ll tell you how people voted. Your question stays anonymous." }
+              }
             />
           </div>
         )}
+        {/* Email required: no way out but the email box (no Keep voting, no See my question). */}
         {/* Alex, Dec 1: we want the email, so for guests "Keep voting" is a quiet outline with green text, not a big
             lime button that out-shouts "Email me a code". Signed-in people have nothing else to do, so it stays primary. */}
-        <a
-          href={next}
-          className={signedIn ? "btn-primary w-full !py-3 text-[16px]" : "btn-outline !border-green/40 !bg-transparent px-6 !py-2 text-[15px] font-semibold !text-green"}
-          data-testid="quick-post-keep-voting"
-        >
-          Keep voting
-        </a>
-        <a href={`/b/${done}`} className="text-[14px] text-accent">
-          See my question
-        </a>
+        {!locked && (
+          <a
+            href={next}
+            className={signedIn ? "btn-primary w-full !py-3 text-[16px]" : "btn-outline !border-green/40 !bg-transparent px-6 !py-2 text-[15px] font-semibold !text-green"}
+            data-testid="quick-post-keep-voting"
+          >
+            Keep voting
+          </a>
+        )}
+        {!locked && (
+          <a href={`/b/${done}`} className="text-[14px] text-accent">
+            See my question
+          </a>
+        )}
       </div>
     );
 

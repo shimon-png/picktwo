@@ -36,7 +36,7 @@ const stamp = Date.now().toString(36);
  */
 let guests = 0;
 const salt = Math.random().toString(36).slice(2, 8);
-async function guestIn(browser: Browser, baseURL: string | undefined, arm: GateArm, opts: { mind?: boolean; topics?: boolean; postgate?: boolean } = {}) {
+async function guestIn(browser: Browser, baseURL: string | undefined, arm: GateArm, opts: { mind?: boolean; topics?: boolean; postgate?: boolean; gate6?: string } = {}) {
   const n = ++guests; // a new browser every call
   let id = "";
   // …and outside the about-you cards holdout, so the deck asks its questions.
@@ -54,7 +54,8 @@ async function guestIn(browser: Browser, baseURL: string | undefined, arm: GateA
     i++
   )
     // "postgate" in the id puts the browser in the post-to-keep-voting wall group under e2e (services/post-gate.ts).
-    id = `d_e2e${opts.topics ? "topics" : ""}${opts.postgate ? "postgate" : ""}${stamp}${salt}${arm}${n}x${i}`;
+    // "gate6_<group>" pins the gate timing × email lock test group (services/gate-email.ts).
+    id = `d_e2e${opts.topics ? "topics" : ""}${opts.postgate ? "postgate" : ""}${opts.gate6 ? `gate6_${opts.gate6}_` : ""}${stamp}${salt}${arm}${n}x${i}`;
   const ctx = await browser.newContext();
   await ctx.addCookies([{ name: "pt_vid", value: id, url: baseURL ?? "http://localhost:3000" }]);
   await ctx.addInitScript(() => localStorage.setItem("cp_tour_v1", "seen"));
@@ -897,6 +898,92 @@ test("post a question to keep voting: wall after 2 votes, can't vote or close it
   await p.goto("/vote");
   await p.waitForTimeout(1000);
   await expect(wall).toHaveCount(0);
+  await ctx.close();
+});
+
+/** Votes through the API (same cookies as the page) on battles from the feed; returns the last response body. */
+async function gate6Votes(p: Page, n: number, from = 0) {
+  const items = (await p.request.get("/api/feed?limit=20").then((r) => r.json())).items as { slug: string }[];
+  const out: { status: number; body: { postGate?: boolean; error?: { code: string } } }[] = [];
+  for (let i = from; i < from + n; i++) {
+    const r = await p.request.post(`/api/battles/${items[i].slug}/vote`, { data: { side: "A" } });
+    out.push({ status: r.status(), body: await r.json() });
+  }
+  return { out, items };
+}
+
+async function quickPost(p: Page, title: string) {
+  const form = p.getByTestId("quick-post");
+  await form.getByLabel("Your question").fill(title);
+  await form.getByLabel("Option A", { exact: true }).fill("Yes");
+  await form.getByLabel("Option B", { exact: true }).fill("No");
+  await form.getByRole("button", { name: "Post and keep voting" }).click();
+  await expect(p.getByTestId("quick-post-done").getByText("Posted!", { exact: false })).toBeVisible();
+}
+
+test("gate timing × email lock: wall after 3, email required after posting, can't escape, email unlocks voting", async ({ browser, baseURL }) => {
+  const ctx = await guestIn(browser, baseURL, "control", { postgate: true, gate6: "g3_req" });
+  const p = await ctx.newPage();
+  await p.goto("/vote");
+  // Three votes go through; the 3rd asks for the wall (not the 2nd, as in the old setup); the 4th is refused.
+  const { out, items } = await gate6Votes(p, 4);
+  expect(out.map((o) => o.status)).toEqual([200, 200, 200, 403]);
+  expect(out.map((o) => !!o.body.postGate)).toEqual([false, false, true, false]);
+  expect(out[3].body.error?.code).toBe("POST_REQUIRED");
+  await p.goto("/vote");
+  const wall = p.getByTestId("post-gate");
+  await expect(wall.getByText("Post a question to continue voting")).toBeVisible({ timeout: 6000 });
+  await wall.getByRole("link", { name: "Post a question" }).click();
+  await p.waitForURL(/\/post\/quick/);
+  await quickPost(p, `Should I tell my sister her boyfriend is rude? ${stamp}`);
+  // Required: the email box, and no way out (no Keep voting, no See my question).
+  const done = p.getByTestId("quick-post-done");
+  const box = done.getByTestId("post-notify-required");
+  await expect(box.getByText("Enter your email to keep voting")).toBeVisible();
+  await expect(done.getByTestId("quick-post-keep-voting")).toHaveCount(0);
+  await expect(done.getByRole("link", { name: "See my question" })).toHaveCount(0);
+  await snap(p, "gate6-email-required");
+  // Going around it doesn't work: the Vote page opens an email wall that can't be closed, and the server refuses votes.
+  await p.goto("/vote");
+  const lock = p.getByTestId("email-gate");
+  await expect(lock.getByText("Enter your email to keep voting")).toBeVisible({ timeout: 6000 });
+  await p.keyboard.press("Escape");
+  await expect(lock).toBeVisible();
+  await expect(lock.getByRole("button", { name: /close|not now/i })).toHaveCount(0);
+  await snap(p, "gate6-email-wall");
+  const refused = await p.request.post(`/api/battles/${items[5].slug}/vote`, { data: { side: "A" } });
+  expect(refused.status()).toBe(403);
+  expect((await refused.json()).error.code).toBe("EMAIL_REQUIRED");
+  // Giving the email (email + code) signs them in and voting goes on.
+  await lock.getByLabel("Your email").fill(`gate6-${stamp}@test.dev`);
+  await lock.getByRole("button", { name: "Email me a code" }).click();
+  const code = (await lock.getByText(/Dev mode: your code is/).innerText()).match(/\d{6}/)![0];
+  await lock.getByLabel("Code").fill(code);
+  await lock.getByRole("button", { name: "Verify" }).click();
+  await p.waitForLoadState("load");
+  await p.waitForTimeout(1500);
+  await expect(p.getByTestId("email-gate")).toHaveCount(0);
+  await expect(p.getByTestId("post-gate")).toHaveCount(0);
+  const again = await p.request.post(`/api/battles/${items[6].slug}/vote`, { data: { side: "B" } });
+  expect(again.status()).toBe(200);
+  await ctx.close();
+});
+
+test("gate timing × email lock: wall after 4, email optional (Keep voting stays)", async ({ browser, baseURL }) => {
+  const ctx = await guestIn(browser, baseURL, "control", { postgate: true, gate6: "g4_opt" });
+  const p = await ctx.newPage();
+  await p.goto("/vote");
+  const { out, items } = await gate6Votes(p, 5);
+  expect(out.map((o) => o.status)).toEqual([200, 200, 200, 200, 403]);
+  expect(out.map((o) => !!o.body.postGate)).toEqual([false, false, false, true, false]);
+  await p.goto("/post/quick?next=/vote");
+  await quickPost(p, `Is it OK to skip a friend's birthday dinner? ${stamp}`);
+  const done = p.getByTestId("quick-post-done");
+  await expect(done.getByTestId("post-notify").getByText("Get an email when the results are in?")).toBeVisible();
+  await expect(done.getByTestId("quick-post-keep-voting")).toBeVisible();
+  // No email needed: voting goes on.
+  const next = await p.request.post(`/api/battles/${items[6].slug}/vote`, { data: { side: "A" } });
+  expect(next.status()).toBe(200);
   await ctx.close();
 });
 

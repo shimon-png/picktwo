@@ -818,6 +818,7 @@ export function SwipeDeck({
           <AboutCard
             key={about.id}
             card={about}
+            signedIn={signedIn}
             onDone={(answer) => {
               if (answer) bump((p) => withAnswer(p, about.id));
               setAbout(null);
