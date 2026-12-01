@@ -18,7 +18,13 @@ describe("data brain client events", () => {
   it("vote meta is optional and validated", () => {
     expect(voteInput.parse({ side: "A" }).meta).toBeUndefined();
     expect(voteInput.parse({ side: "B", meta: { method: "swipe", pos: 4, sessionId: "sess12345" } }).meta?.method).toBe("swipe");
-    expect(() => voteInput.parse({ side: "B", meta: { method: "shake" } })).toThrow();
+    // Analytics fields never refuse a vote: bad ones are dropped, dwell is clamped to 0–1 hour.
+    expect(voteInput.parse({ side: "B", meta: { method: "shake", pos: 3 } }).meta).toEqual({ method: undefined, pos: 3 });
+    expect(voteInput.parse({ side: "A", dwellMs: 9_000_000 }).dwellMs).toBe(3_600_000);
+    expect(voteInput.parse({ side: "A", dwellMs: -50 }).dwellMs).toBe(0);
+    expect(voteInput.parse({ side: "A", dwellMs: 1234.6 }).dwellMs).toBe(1235);
+    expect(voteInput.parse({ side: "A", dwellMs: "x", source: "nope" })).toMatchObject({ dwellMs: undefined, source: undefined });
+    expect(() => voteInput.parse({ side: "C" })).toThrow();
   });
   it("flags bots", () => {
     expect(isBotUserAgent("Mozilla/5.0 (compatible; Googlebot/2.1)")).toBe(true);

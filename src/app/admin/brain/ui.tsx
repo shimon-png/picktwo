@@ -1,5 +1,6 @@
 /** Shared building blocks for /admin/brain and its tabs. */
 import Link from "next/link";
+import { Fold } from "./fold";
 import type { BrainView } from "@/server/services/brain";
 import type { BrainListKind } from "@/server/services/brain-lists";
 import type { GateCell } from "@/server/services/gate-test-rules";
@@ -34,30 +35,16 @@ export function makeListHref(days: number, view: BrainView) {
 }
 
 /**
- * A card with a title and a grey note. `collapsed` = secondary detail behind a tap (Alex, Nov 28: hide, don't delete).
+ * A card with a title and a grey note. Every one folds away with a tap on its title (Alex, Dec 1 2026), remembered per
+ * browser (`Fold`). `collapsed` = starts folded: secondary detail behind a tap (Alex, Nov 28: hide, don't delete).
  */
 export function Section({ title, note, id, collapsed, children }: { title: React.ReactNode; note?: string; id?: string; collapsed?: boolean; children: React.ReactNode }) {
-  if (collapsed) {
-    return (
-      <details id={id} className="card group scroll-mt-16 p-4">
-        <summary className="flex cursor-pointer list-none items-center gap-2 font-sans font-medium">
-          <span className="mr-auto">{title}</span>
-          <span className="text-xs font-normal text-accent group-open:hidden">Show ›</span>
-          <span className="hidden text-xs font-normal text-accent group-open:inline">Hide</span>
-        </summary>
-        <div className="mt-2 space-y-2">
-          {note && <p className="text-xs text-zinc-500">{note}</p>}
-          {children}
-        </div>
-      </details>
-    );
-  }
+  const storeKey = id ?? (typeof title === "string" ? title : undefined);
   return (
-    <section id={id} className="card scroll-mt-16 space-y-2 p-4">
-      <h2 className="font-sans font-medium">{title}</h2>
+    <Fold id={id} storeKey={storeKey} defaultOpen={!collapsed} title={title}>
       {note && <p className="text-xs text-zinc-500">{note}</p>}
       {children}
-    </section>
+    </Fold>
   );
 }
 

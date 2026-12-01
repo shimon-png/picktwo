@@ -295,7 +295,7 @@ export async function getBattleView(slug: string, viewer: { user: User | null; d
   const [opts, [author], [outcome]] = await Promise.all([
     db.select().from(options).where(eq(options.battleId, b.id)),
     db
-      .select({ id: users.id, name: users.name, handle: users.handle, image: users.image, correctPicks: users.correctPicks })
+      .select({ id: users.id, name: users.name, handle: users.handle, image: users.image, correctPicks: users.correctPicks, guestDeviceId: users.guestDeviceId })
       .from(users)
       .where(eq(users.id, b.authorId)),
     db.select().from(outcomes).where(eq(outcomes.battleId, b.id)),
@@ -315,7 +315,9 @@ export async function getBattleView(slug: string, viewer: { user: User | null; d
     if (v) myVote = v;
   }
 
-  const isOwner = viewer.user?.id === b.authorId;
+  const realOwner = viewer.user?.id === b.authorId;
+  // A guest's own question (posted through their hidden guest account) shows like the poster's: results, no voting.
+  const isOwner = realOwner || (!!viewer.deviceId && author?.guestDeviceId === viewer.deviceId);
   // A Pickbot crowd battle is posted under @askedviapickbot; the asker sees it as theirs (results, link back to the chat).
   const askerThreadId = !isOwner && viewer.user && b.tags?.pickbot ? await pickbotThreadFor(b.id, viewer.user.id) : null;
   const isOpen = b.status === "OPEN";
@@ -381,8 +383,10 @@ export async function getBattleView(slug: string, viewer: { user: User | null; d
       ? { chosen: outcome.chosen, thumb: outcome.thumb, note: outcome.note, photoUrl: outcome.photoUrl, reportedAt: outcome.reportedAt.toISOString() }
       : null,
     boostActive: !!b.boostUntil && b.boostUntil > now && b.boostVotesLeft > 0,
-    canEdit: isOwner && totalVotes === 0 && isOpen,
-    canReportOutcome: (isOwner || !!askerThreadId) && (!isOpen || totalVotes >= economy.minVotesForLoop),
+    canEdit: realOwner && totalVotes === 0 && isOpen,
+    /** Boost / close / delete: the signed-in poster only (a guest poster just sees results and sharing). */
+    canManage: realOwner,
+    canReportOutcome: (realOwner || !!askerThreadId) && (!isOpen || totalVotes >= economy.minVotesForLoop),
     loopEligible: totalVotes >= economy.minVotesForLoop,
     minVotesForLoop: economy.minVotesForLoop,
     boostCost: economy.boostCost,

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { creatorStats } from "@/server/services/creators";
+import { creatorStats, type CreatorStats } from "@/server/services/creators";
 import { trend, type GroupSummary } from "@/server/services/creators-rules";
 import { Rows, Section, ShowMore, pct, type TabProps } from "../ui";
 
@@ -32,8 +32,6 @@ const nextDay = (g: GroupSummary) => pct(g.nextDay, g.nextDayEligible);
  */
 export async function CreatorsTab({ view }: TabProps) {
   const s = await creatorStats(view);
-  const c = s.creators;
-  const o = s.others;
   const journey = (who: string) => `/admin/journey/person/${encodeURIComponent(who)}`;
   return (
     <>
@@ -41,42 +39,7 @@ export async function CreatorsTab({ view }: TabProps) {
         title="Creators: do people who post come back?"
         note={`A creator = a real person who posted a battle (incl. a guest's anonymous post from the post-to-keep-voting wall) or asked Pickbot. Their start day = the first day they did either. "Everyone else" = people who voted but never posted or asked, started on their first vote day. Whole history from the clean start date (the 24h / 7 / 30 days switch doesn't apply here). Days are New York days.`}
       >
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-          <div className="rounded-lg bg-surface p-2.5">
-            <div className="text-xs text-zinc-500">Creators</div>
-            <div className="text-xl font-medium">{c.people}</div>
-            <div className="text-xs text-zinc-500">
-              posted {s.split.posted} · Pickbot {s.split.pickbot} · both {s.split.both}
-            </div>
-          </div>
-          <Compare label="Came back the next day" c={nextDay(c)} o={nextDay(o)} note={`${c.nextDay} of ${c.nextDayEligible} (people who started today don't count yet)`} />
-          <Compare label="Came back on any later day" c={pct(c.cameBack, c.people)} o={pct(o.cameBack, o.people)} />
-          <Compare label="Days back after starting (avg)" c={fmt(c.avgBackDays)} o={fmt(o.avgBackDays)} />
-          <Compare label="Votes per day when they come back" c={fmt(c.votesPerBackDay)} o={fmt(o.votesPerBackDay)} />
-          <Compare
-            label="Votes, last 7 days vs 7 before"
-            c={
-              <>
-                {c.votesLast7} <span className="text-sm text-zinc-500">vs {c.votesPrev7}</span> <span className="text-sm"><Trend now={c.votesLast7} prev={c.votesPrev7} /></span>
-              </>
-            }
-            o={`${o.votesLast7} vs ${o.votesPrev7}`}
-          />
-          <div className="rounded-lg bg-surface p-2.5">
-            <div className="text-xs text-zinc-500">Posted again (on another day)</div>
-            <div className="text-xl font-medium">{pct(s.postedAgain, s.posters)}</div>
-            <div className="text-xs text-zinc-500">
-              {s.postedAgain} of {s.posters} who posted
-            </div>
-          </div>
-          <div className="rounded-lg bg-surface p-2.5">
-            <div className="text-xs text-zinc-500">Asked Pickbot 2+ questions</div>
-            <div className="text-xl font-medium">{pct(s.askedAgain, s.askers)}</div>
-            <div className="text-xs text-zinc-500">
-              {s.askedAgain} of {s.askers} who asked
-            </div>
-          </div>
-        </div>
+        <CreatorTiles s={s} />
       </Section>
 
       <Section
@@ -139,5 +102,75 @@ function CreatorRows({ rows, journey }: { rows: Row[]; journey: (who: string) =>
         shortDay(p.lastDay),
       ])}
     />
+  );
+}
+
+/** The headline tiles, shared by the tab and the top of the Brain. */
+function CreatorTiles({ s }: { s: CreatorStats }) {
+  const c = s.creators;
+  const o = s.others;
+  return (
+    <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+      <div className="rounded-lg bg-surface p-2.5">
+        <div className="text-xs text-zinc-500">Creators</div>
+        <div className="text-xl font-medium">{c.people}</div>
+        <div className="text-xs text-zinc-500">
+          posted {s.split.posted} · Pickbot {s.split.pickbot} · both {s.split.both}
+        </div>
+      </div>
+      <Compare label="Came back the next day" c={nextDay(c)} o={nextDay(o)} note={`${c.nextDay} of ${c.nextDayEligible} (people who started today don't count yet)`} />
+      <Compare label="Came back on any later day" c={pct(c.cameBack, c.people)} o={pct(o.cameBack, o.people)} />
+      <Compare label="Days back after starting (avg)" c={fmt(c.avgBackDays)} o={fmt(o.avgBackDays)} />
+      <Compare label="Votes per day when they come back" c={fmt(c.votesPerBackDay)} o={fmt(o.votesPerBackDay)} />
+      <Compare
+        label="Votes, last 7 days vs 7 before"
+        c={
+          <>
+            {c.votesLast7} <span className="text-sm text-zinc-500">vs {c.votesPrev7}</span> <span className="text-sm"><Trend now={c.votesLast7} prev={c.votesPrev7} /></span>
+          </>
+        }
+        o={`${o.votesLast7} vs ${o.votesPrev7}`}
+      />
+      <div className="rounded-lg bg-surface p-2.5">
+        <div className="text-xs text-zinc-500">Posted again (on another day)</div>
+        <div className="text-xl font-medium">{pct(s.postedAgain, s.posters)}</div>
+        <div className="text-xs text-zinc-500">
+          {s.postedAgain} of {s.posters} who posted
+        </div>
+      </div>
+      <div className="rounded-lg bg-surface p-2.5">
+        <div className="text-xs text-zinc-500">Asked Pickbot 2+ questions</div>
+        <div className="text-xl font-medium">{pct(s.askedAgain, s.askers)}</div>
+        <div className="text-xs text-zinc-500">
+          {s.askedAgain} of {s.askers} who asked
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Top of the Brain, "In focus" (Alex, Dec 1 2026: replaces the post-gate test, now closed): not an experiment, just
+ * watching whether creators come back and vote more. Tiles + the last 7 days; the full view is the Creators tab.
+ */
+export async function CreatorsTop({ view, href }: { view: TabProps["view"]; href: string }) {
+  const s = await creatorStats(view);
+  return (
+    <section className="card space-y-2 p-4">
+      <div className="flex flex-wrap items-baseline gap-2">
+        <h2 className="mr-auto font-sans font-medium">Creators: do people who post or ask Pickbot come back and vote more?</h2>
+        <Link href={href} className="text-xs text-accent">
+          Open Creators ›
+        </Link>
+      </div>
+      <p className="text-xs text-zinc-500">
+        Not an experiment, just tracking. A creator posted a battle or asked Pickbot; &ldquo;everyone else&rdquo; only voted. Whole history from the clean start date.
+      </p>
+      <CreatorTiles s={s} />
+      <Rows
+        head={["Day", "Active creators", "New creators", "Votes", "Votes per active creator", "Battles posted", "Pickbot questions"]}
+        rows={s.days.slice(0, 7).map((d) => [d.day, d.active, d.newCreators, d.votes, fmt(d.active ? d.votes / d.active : null), d.posts, d.questions])}
+      />
+    </section>
   );
 }

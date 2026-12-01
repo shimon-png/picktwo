@@ -5,14 +5,16 @@ import { funnelNumbers, topNumbers } from "@/server/services/brain-top";
 import { nyDate, makeListHref } from "./ui";
 import { FunnelStrip, KpiTiles } from "./top";
 import { DayTable } from "./day-table";
-import { LiveTests, PostGateTop, loadTests } from "./tests";
+import { BrainBoard } from "./board";
+import { getBrainLayout } from "@/server/services/brain-layout";
+import { LiveTests, loadTests } from "./tests";
 import { TrendsTab } from "./tabs/trends";
 import { GrowthTab } from "./tabs/growth";
 import { DeckTab } from "./tabs/deck";
 import { ExperimentsTab } from "./tabs/experiments";
 import { FeaturesTab } from "./tabs/features";
 import { PeopleTab } from "./tabs/people";
-import { CreatorsTab } from "./tabs/creators";
+import { CreatorsTab, CreatorsTop } from "./tabs/creators";
 import { ChecksTab } from "./tabs/checks";
 
 export const dynamic = "force-dynamic";
@@ -117,24 +119,35 @@ export default async function BrainPage({ searchParams }: { searchParams: Promis
 }
 
 async function TopScreen({ days, view }: { days: number; view: BrainView }) {
-  const [top, funnel, tests, cleanFrom] = await Promise.all([topNumbers(view, days), funnelNumbers(view, days), loadTests(view, days), cleanStart(view)]);
+  const [top, funnel, tests, cleanFrom, layout] = await Promise.all([topNumbers(view, days), funnelNumbers(view, days), loadTests(view, days), cleanStart(view), getBrainLayout()]);
   const listHref = makeListHref(days, view);
   const journeyHref = (step: string) => `/admin/journey?days=${days}${view === "all" ? "&view=all" : ""}${step ? `&step=${encodeURIComponent(step)}` : ""}#people`;
   const testHref = (id: string) => `/admin/brain?tab=experiments&days=${days}${view === "all" ? "&view=all" : ""}${id ? `#test-${id}` : ""}`;
+  // Alex, Dec 1: every top-screen section folds away (per browser) and can be pinned / dragged to swap (order shared by
+  // all admins, `BrainBoard`). Default order is Shimon's (Dec 1): Day by day, the in-focus block (creators since Alex, Dec 1), then the tiles.
   return (
-    <>
-      {/* Shimon, Dec 1: Day by day first, then the experiment in focus, then the headline tiles. */}
-      <DayTable daily={top.daily} ue={top.ue} listHref={listHref} days={days} trendsHref={`/admin/brain?tab=trends&days=${days}${view === "all" ? "&view=all" : ""}`} />
-      <Suspense fallback={<p className="card p-4 text-sm text-zinc-500">Loading the post-to-keep-voting experiment…</p>}>
-        <PostGateTop />
-      </Suspense>
-      <KpiTiles top={top} growthHref={`/admin/brain?tab=growth&days=${days}${view === "all" ? "&view=all" : ""}#unit-economics`} listHref={(k, day) => makeListHref(1, view)(k, day)} journeyHref={(s) => `/admin/journey?days=1${view === "all" ? "&view=all" : ""}&step=${encodeURIComponent(s)}#people`} />
-      <p className="text-[11px] text-zinc-500">
-        Headline tiles: today so far (New York time) against the 7 days before, whatever window is picked. {view === "clean" ? `Clean view: real people only, from ${cleanFrom}; seed votes, made-up accounts, admins and bots left out.` : "All data: includes seed votes and admin test activity (bots still left out)."} Number checks are on the Checks tab.
-      </p>
-      <FunnelStrip steps={funnel} days={days} journeyHref={journeyHref} gateHref={listHref("gates")} />
-      <LiveTests tests={tests.summaries} href={testHref} />
-    </>
+    <BrainBoard
+      layout={{ order: layout.order, pinned: layout.pinned }}
+      by={layout.by}
+      blocks={{
+        day: <DayTable daily={top.daily} ue={top.ue} listHref={listHref} days={days} trendsHref={`/admin/brain?tab=trends&days=${days}${view === "all" ? "&view=all" : ""}`} />,
+        focus: (
+          <Suspense fallback={<p className="card p-4 text-sm text-zinc-500">Loading creators…</p>}>
+            <CreatorsTop view={view} href={`/admin/brain?tab=creators&days=${days}${view === "all" ? "&view=all" : ""}`} />
+          </Suspense>
+        ),
+        tiles: (
+          <>
+            <KpiTiles top={top} growthHref={`/admin/brain?tab=growth&days=${days}${view === "all" ? "&view=all" : ""}#unit-economics`} listHref={(k, day) => makeListHref(1, view)(k, day)} journeyHref={(s) => `/admin/journey?days=1${view === "all" ? "&view=all" : ""}&step=${encodeURIComponent(s)}#people`} />
+            <p className="text-[11px] text-zinc-500">
+              Headline tiles: today so far (New York time) against the 7 days before, whatever window is picked. {view === "clean" ? `Clean view: real people only, from ${cleanFrom}; seed votes, made-up accounts, admins and bots left out.` : "All data: includes seed votes and admin test activity (bots still left out)."} Number checks are on the Checks tab.
+            </p>
+          </>
+        ),
+        funnel: <FunnelStrip steps={funnel} days={days} journeyHref={journeyHref} gateHref={listHref("gates")} />,
+        live: <LiveTests tests={tests.summaries} href={testHref} />,
+      }}
+    />
   );
 }
 

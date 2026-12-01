@@ -4,7 +4,7 @@
  * failed / slow requests go to POST /api/errors. Same problem once per 30s, at most 15 per page load. Never throws.
  * Never send text people typed: messages are app strings or JS error text.
  */
-import { isFlowCode } from "@/lib/error-rules";
+import { isFlowCode, isNotOurBug } from "@/lib/error-rules";
 
 type Kind = "crash" | "promise" | "toast" | "fetch";
 const recent = new Map<string, number>();
@@ -15,12 +15,14 @@ export function reportError(kind: Kind, message: string, extra: { code?: string;
   try {
     if (typeof window === "undefined") return;
     if (isFlowCode(extra.code)) return;
+    // Wallet / in-app browser / extension scripts and the swear filter: not our bug (Alex, Dec 1 2026).
+    if (isNotOurBug(message, typeof extra.meta?.stack === "string" ? extra.meta.stack : null)) return;
     const key = `${kind}|${extra.code ?? ""}|${message}`;
     const now = Date.now();
     if ((recent.get(key) ?? 0) > now - 30_000) return;
     recent.set(key, now);
     if (++sent > MAX_PER_LOAD) return;
-    const body = JSON.stringify({ kind, message: String(message).slice(0, 1000), code: extra.code, status: extra.status, path: location.pathname, meta: extra.meta });
+    const body = JSON.stringify({ kind, message: String(message).slice(0, 1000), code: extra.code == null ? undefined : String(extra.code), status: extra.status, path: location.pathname, meta: extra.meta });
     const blob = new Blob([body], { type: "application/json" });
     if (navigator.sendBeacon?.("/api/errors", blob)) return;
     fetch("/api/errors", { method: "POST", headers: { "content-type": "application/json" }, body, keepalive: true }).catch(() => {});

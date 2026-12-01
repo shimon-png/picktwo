@@ -17,7 +17,7 @@ export function shouldRecordServer(status: number, code: string | null): boolean
 }
 
 /** Messages people see as normal flow, even when shown as a red toast. */
-const FLOW_CODES = new Set(["SIGNUP_REQUIRED", "RATE_LIMITED", "VOTING_CLOSED", "POST_REQUIRED", "LOOPS_OPEN", "LIMIT_REACHED", "UNAUTHORIZED", "NOT_FOUND", "INSUFFICIENT_POINTS"]);
+const FLOW_CODES = new Set(["SIGNUP_REQUIRED", "RATE_LIMITED", "VOTING_CLOSED", "POST_REQUIRED", "LOOPS_OPEN", "LIMIT_REACHED", "UNAUTHORIZED", "NOT_FOUND", "INSUFFICIENT_POINTS", "BLOCKED_WORDS", "OWN_BATTLE"]);
 export function isFlowCode(code: string | null | undefined): boolean {
   return !!code && FLOW_CODES.has(code);
 }
@@ -95,4 +95,91 @@ export function trendBadge(today: number, avg7: number): "normal" | "rising" | "
   if (today <= Math.max(2, avg7 * 1.25)) return "normal";
   if (today >= Math.max(10, avg7 * 3)) return "spiking";
   return "rising";
+}
+
+/**
+ * Not our bug (Alex, Dec 1 2026: "why is there an ethereum reference?"). In-app browsers, crypto wallets, password
+ * managers and extensions inject their own scripts into every page; when those break they fire window errors that
+ * look like ours. Matched on the message or the code trace. The user sees nothing: our screen keeps working.
+ */
+const THIRD_PARTY = [
+  /\bethereum\b/i, /\bselectedAddress\b/, /\bisMetaMask\b/, /\bweb3\b/i, /\btronWeb\b/i, /\bsolana\b/i, /\bphantom\b/i, /\bkeplr\b/i, /\bokxwallet\b/i, /\btrustwallet\b/i,
+  /__gCrWeb/, /webkit\.messageHandlers/i, /_AutofillCallbackHandler/, /__firefox__/, /instantSearchSDKJSBridge/i, /WeixinJSBridge/,
+  /zaloJSV2/, /\bjsbridge\b/i, /Can't find variable: (gmo|CONFIG|_pcmBridgeCallbackHandler|bytedance)/i, /\bbytedance:\/\//i,
+  /(chrome|moz|safari(-web)?)-extension:\/\//i, /ResizeObserver loop/i,
+];
+export function isThirdPartyNoise(message: string | null | undefined, stack?: string | null): boolean {
+  const text = `${message ?? ""}\n${stack ?? ""}`;
+  return THIRD_PARTY.some((re) => re.test(text));
+}
+
+/** The swear filter doing its job ("Please keep it friendly…"): the person is told why, nothing is broken. */
+export function isExpectedBlock(message: string | null | undefined): boolean {
+  return /keep it friendly/i.test(message ?? "");
+}
+
+/** Errors we never record or show: third-party scripts and the swear filter. */
+export function isNotOurBug(message: string | null | undefined, stack?: string | null): boolean {
+  return isThirdPartyNoise(message, stack) || isExpectedBlock(message);
+}
+
+/** AI (or rule) explanation of one problem on the Health tab (Alex, Dec 1 2026). */
+export type FixPriority = "now" | "soon" | "later" | "not_a_bug";
+export type IssueExplanation = {
+  priority: FixPriority;
+  /** One line: what the person ran into, in plain words. */
+  what: string;
+  /** Why it happens. */
+  cause: string;
+  /** How to fix it (steps for a developer). */
+  fix: string;
+  /** Who it hits and how badly. */
+  impact: string;
+  by: "ai" | "rule";
+  model?: string;
+  at: string;
+};
+
+export const PRIORITY_LABEL: Record<FixPriority, string> = { now: "Fix now", soon: "Fix soon", later: "Fix later", not_a_bug: "Not a bug" };
+const PRIORITY_RANK: Record<FixPriority, number> = { now: 0, soon: 1, later: 3, not_a_bug: 4 };
+/** Sort key: Fix now first, then Fix soon, then not explained yet, then Fix later, then Not a bug. */
+export function priorityRank(p: FixPriority | null | undefined): number {
+  return p ? PRIORITY_RANK[p] : 2;
+}
+
+export function parsePriority(v: unknown): FixPriority {
+  return v === "now" || v === "soon" || v === "later" || v === "not_a_bug" ? v : "soon";
+}
+
+/** Known problems explained without AI (free, instant, always the same answer). */
+export function ruleExplanation(issue: { title: string; stack?: string | null }, now = new Date()): IssueExplanation | null {
+  const at = now.toISOString();
+  if (isThirdPartyNoise(issue.title, issue.stack)) {
+    const wallet = /ethereum|web3|tronWeb|solana|phantom|wallet/i.test(`${issue.title} ${issue.stack ?? ""}`);
+    return {
+      priority: "not_a_bug",
+      what: wallet
+        ? "A crypto wallet's script broke inside the person's browser. Crowd Pick has no crypto code."
+        : "A script added by the person's browser, app or extension broke. It isn't Crowd Pick's code.",
+      cause: wallet
+        ? "Wallet apps (Coinbase, MetaMask, Trust…) and some in-app browsers inject a script into every page they open that sets window.ethereum. When that script fails, the browser reports it as a page error, so our capture saw it."
+        : "In-app browsers (Instagram, TikTok, X…), password managers and extensions inject their own scripts. Their errors show up as page errors.",
+      fix: "Nothing to fix. The Health tab now filters these out automatically, so they stop counting as errors.",
+      impact: "None. The screen kept working; the person never saw a crash.",
+      by: "rule",
+      at,
+    };
+  }
+  if (isExpectedBlock(issue.title)) {
+    return {
+      priority: "not_a_bug",
+      what: "Someone typed a swear word or slur, and the friendly-language filter stopped the post or message.",
+      cause: "The profanity filter (obscenity library) blocked the text and showed \"Please keep it friendly\". That's the filter working, not a bug.",
+      fix: "Nothing to fix. It no longer counts as an error. If people say normal words are being blocked, we can whitelist those words.",
+      impact: "The person is told why and can rephrase.",
+      by: "rule",
+      at,
+    };
+  }
+  return null;
 }

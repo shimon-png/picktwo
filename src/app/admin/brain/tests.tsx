@@ -318,8 +318,9 @@ export function postGateSummary(pg: Loaded["pg"]): TestSummary {
     arms: pgArms,
     lift: lift(pgArms[0].value, pgArms[1].value),
     p: pg.pPosted,
-    badge: pg.pct >= 100 ? { label: "Rolled out to everyone", tone: "win" } : testBadge({ on: pOn, arms: pgArms, p: pg.pPosted }),
-    live: pOn,
+    // Alex, Dec 1: closed at 100% (rolled out), so it leaves Live experiments and the top of the Brain.
+    badge: pg.pct >= 100 ? { label: "Closed · rolled out to everyone", tone: "win" } : testBadge({ on: pOn, arms: pgArms, p: pg.pPosted }),
+    live: pOn && pg.pct < 100,
   };
 }
 
@@ -363,20 +364,5 @@ export function PostGateDetails({ pg }: { pg: Loaded["pg"] }) {
         </table>
       </div>
     </>
-  );
-}
-
-/** Top of the Brain (Shimon, Nov 30): the post-to-keep-voting dashboard, details open. */
-export async function PostGateTop() {
-  const { postGateResults } = await import("@/server/services/post-gate");
-  const pg = await postGateResults();
-  const t = postGateSummary(pg);
-  return (
-    <div className="space-y-1">
-      <p className="text-xs font-medium uppercase tracking-wide text-zinc-500">Experiment in focus</p>
-      <TestCard t={t} open>
-        <PostGateDetails pg={pg} />
-      </TestCard>
-    </div>
   );
 }

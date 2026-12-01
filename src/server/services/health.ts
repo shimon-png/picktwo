@@ -7,18 +7,19 @@ import { db } from "../db";
 import { appErrors, errorIssues } from "../db/schema";
 import { sendEmail } from "../email";
 import { adminAlertEmail } from "./admin-alerts";
-import { trendBadge } from "@/lib/error-rules";
+import { trendBadge, type IssueExplanation } from "@/lib/error-rules";
 import { appUrl } from "@/lib/utils";
 
 const NY_TODAY = sql`(date_trunc('day', now() AT TIME ZONE 'America/New_York') AT TIME ZONE 'America/New_York')`;
 const WHO = sql`coalesce(${appErrors.userId}, ${appErrors.deviceId}, ${appErrors.id})`;
 
-export type HealthTile = { key: string; label: string; today: number; avg7: number; badge: "normal" | "rising" | "spiking"; unit?: "%"; href?: string };
+export type HealthTile = { key: string; label: string; today: number; avg7: number; badge: "normal" | "rising" | "spiking"; unit?: "%"; href?: string; note?: string; badgeText?: string; wide?: boolean };
 
 export async function healthTiles(): Promise<HealthTile[]> {
   const [r] = await db.execute<{
     err_t: number; err_7: number; ppl_t: number; ppl_7: number; toast_t: number; toast_7: number; crash_t: number; crash_7: number;
     vfail_t: number; vfail_7: number; votes_t: number; votes_7: number;
+    fix_open: number; fix_now: number; fix_new: number; words_t: number; words_7: number;
   }>(sql`
     WITH e AS (SELECT * FROM app_error WHERE created_at >= ${NY_TODAY} - interval '7 days'),
          v AS (SELECT created_at FROM vote WHERE created_at >= ${NY_TODAY} - interval '7 days' AND coalesce(source, '') <> 'seed')
@@ -34,7 +35,15 @@ export async function healthTiles(): Promise<HealthTile[]> {
       (SELECT count(*) FROM e WHERE source = 'server' AND path LIKE '%/vote%' AND created_at >= ${NY_TODAY})::int AS vfail_t,
       (SELECT count(*) FROM e WHERE source = 'server' AND path LIKE '%/vote%' AND created_at < ${NY_TODAY})::int AS vfail_7,
       (SELECT count(*) FROM v WHERE created_at >= ${NY_TODAY})::int AS votes_t,
-      (SELECT count(*) FROM v WHERE created_at < ${NY_TODAY})::int AS votes_7`);
+      (SELECT count(*) FROM v WHERE created_at < ${NY_TODAY})::int AS votes_7,
+      (SELECT count(*) FROM error_issue WHERE status IN ('NEW', 'LOOKING') AND last_seen >= now() - interval '7 days'
+         AND coalesce(explain->>'priority', '') <> 'not_a_bug')::int AS fix_open,
+      (SELECT count(*) FROM error_issue WHERE status IN ('NEW', 'LOOKING') AND last_seen >= now() - interval '7 days'
+         AND explain->>'priority' = 'now')::int AS fix_now,
+      (SELECT count(*) FROM error_issue WHERE status = 'NEW' AND first_seen >= ${NY_TODAY}
+         AND coalesce(explain->>'priority', '') <> 'not_a_bug')::int AS fix_new,
+      (SELECT count(*) FROM analytics_event WHERE name = 'words_blocked' AND created_at >= ${NY_TODAY})::int AS words_t,
+      (SELECT count(*) FROM analytics_event WHERE name = 'words_blocked' AND created_at >= ${NY_TODAY} - interval '7 days' AND created_at < ${NY_TODAY})::int AS words_7`);
   const t = (key: string, label: string, today: number, week: number, href?: string): HealthTile => {
     const avg7 = week / 7;
     return { key, label, today, avg7, badge: trendBadge(today, avg7), href };
@@ -42,24 +51,36 @@ export async function healthTiles(): Promise<HealthTile[]> {
   const pct = (fail: number, ok: number) => (fail + ok ? Math.round((1000 * fail) / (fail + ok)) / 10 : 0);
   const vt = pct(r.vfail_t, r.votes_t);
   const v7 = pct(r.vfail_7, r.votes_7);
+  // Goal: zero (Alex, Dec 1 2026). Open problems seen in the last 7 days that aren't "Not a bug".
+  const fix: HealthTile = {
+    key: "fix", label: "Errors to fix", today: r.fix_open, avg7: 0, wide: true, href: "/admin/health#errors",
+    badge: r.fix_now ? "spiking" : r.fix_open ? "rising" : "normal",
+    badgeText: r.fix_now ? `${r.fix_now} fix now` : r.fix_open ? "Open" : "None, great",
+    note: `${r.fix_new} new today · goal is zero`,
+  };
+  const words = t("words", "Language blocked (swear filter)", r.words_t, r.words_7);
+  words.badge = "normal";
+  words.badgeText = "Not a bug";
   return [
+    fix,
     t("errors", "Errors", r.err_t, r.err_7),
     t("people", "People who hit an error", r.ppl_t, r.ppl_7),
     t("toasts", "Error messages seen", r.toast_t, r.toast_7, "/admin/health?kind=toast"),
     t("crashes", "Screen crashes", r.crash_t, r.crash_7, "/admin/health?kind=crash"),
+    words,
     { key: "votefail", label: "Votes that failed", today: vt, avg7: v7, unit: "%", badge: vt <= Math.max(0.5, v7 * 1.5) ? "normal" : vt >= Math.max(2, v7 * 3) ? "spiking" : "rising", href: "/admin/health?screen=vote" },
   ];
 }
 
 export type IssueRow = {
   fingerprint: string; title: string; source: string; kind: string; path: string | null; status: string;
-  count: number; firstSeen: string; lastSeen: string; people24h: number; count24h: number;
+  count: number; firstSeen: string; lastSeen: string; people24h: number; count24h: number; explain: IssueExplanation | null;
 };
 
 export async function listIssues(f: { kind?: string; screen?: string; status?: string } = {}): Promise<IssueRow[]> {
   const kinds = f.kind === "crash" ? ["crash", "promise"] : f.kind ? [f.kind] : null;
   const rows = await db.execute<IssueRow & { first_seen: string; last_seen: string; people_24h: number; count_24h: number }>(sql`
-    SELECT i.fingerprint, i.title, i.source, i.kind, i.path, i.status, i.count,
+    SELECT i.fingerprint, i.title, i.source, i.kind, i.path, i.status, i.count, i.explain,
            i.first_seen, i.last_seen,
            coalesce(d.people, 0)::int AS people_24h, coalesce(d.n, 0)::int AS count_24h
     FROM error_issue i
@@ -76,6 +97,7 @@ export async function listIssues(f: { kind?: string; screen?: string; status?: s
   return [...rows].map((r) => ({
     fingerprint: r.fingerprint, title: r.title, source: r.source, kind: r.kind, path: r.path, status: r.status, count: r.count,
     firstSeen: new Date(r.first_seen).toISOString(), lastSeen: new Date(r.last_seen).toISOString(), people24h: r.people_24h, count24h: r.count_24h,
+    explain: (r.explain as IssueExplanation | null) ?? null,
   }));
 }
 

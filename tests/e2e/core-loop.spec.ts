@@ -876,6 +876,9 @@ test("post a question to keep voting: wall after 2 votes, can't vote or close it
   const notify = done.getByTestId("post-notify");
   await expect(notify.getByText("Get an email when the results are in?")).toBeVisible();
   await expect(notify.getByLabel("Username")).toHaveCount(0);
+  // Email is the main action: the button is bright (enabled) before anything is typed; Keep voting is the quiet one.
+  await expect(notify.getByRole("button", { name: "Email me a code" })).toBeEnabled();
+  await expect(done.getByTestId("quick-post-keep-voting")).toHaveClass(/btn-outline/);
   await snap(p, "post-gate-notify");
   await notify.getByLabel("Your email").fill(`notify-${stamp}@test.dev`);
   await notify.getByRole("button", { name: "Email me a code" }).click();

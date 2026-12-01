@@ -19,11 +19,15 @@ export async function api<T = unknown>(path: string, opts: { method?: string; bo
     });
   } catch (e) {
     // Health tab: the request never reached us (offline, timeout, blocked).
-    if (typeof navigator === "undefined" || navigator.onLine !== false) reportError("fetch", `Network error: ${method} ${apiRoute(path)}`, { code: "NETWORK" });
+    // Not a bug: offline, the request was cancelled, or the app went to the background mid-request.
+    const away = typeof document !== "undefined" && document.visibilityState === "hidden";
+    const aborted = e instanceof DOMException && e.name === "AbortError";
+    if ((typeof navigator === "undefined" || navigator.onLine !== false) && !away && !aborted) reportError("fetch", `Network error: ${method} ${apiRoute(path)}`, { code: "NETWORK" });
     throw e;
   }
   const ms = Date.now() - started;
-  if (ms > 8000) reportError("fetch", `Slow request (over 8s): ${method} ${apiRoute(path)}`, { code: "SLOW", meta: { ms } });
+  // Slow = someone waited. Admin tools, Pickbot (AI) and the prefetched "people like you" questions run in the background.
+  if (ms > 8000 && !/^\/api\/(admin|pickbot|asking)\b/.test(path)) reportError("fetch", `Slow request (over 8s): ${method} ${apiRoute(path)}`, { code: "SLOW", meta: { ms } });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new ApiError(data?.error?.code ?? "ERROR", data?.error?.message ?? "Something went wrong", res.status);
   return data as T;
