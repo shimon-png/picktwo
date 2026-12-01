@@ -12,6 +12,7 @@ import { DeckTab } from "./tabs/deck";
 import { ExperimentsTab } from "./tabs/experiments";
 import { FeaturesTab } from "./tabs/features";
 import { PeopleTab } from "./tabs/people";
+import { CreatorsTab } from "./tabs/creators";
 import { ChecksTab } from "./tabs/checks";
 
 export const dynamic = "force-dynamic";
@@ -29,6 +30,7 @@ const TABS = [
   { key: "deck", label: "Deck", holds: "engagement score, themes, where bounced visitors left, skips" },
   { key: "experiments", label: "Experiments", holds: "every A/B test and holdout" },
   { key: "features", label: "Features", holds: "Pickbot, about-you cards, \u201cWhat\u2019s on your mind\u201d, taste profiles" },
+  { key: "creators", label: "Creators", holds: "people who posted a battle or asked Pickbot: do they come back, vote more, post again" },
   { key: "people", label: "People", holds: "new sign-ups and real voters one by one, Journey" },
   { key: "checks", label: "Checks", holds: "number checks, the old tile grid, where votes were made, raw tables" },
 ] as const;
@@ -105,6 +107,7 @@ export default async function BrainPage({ searchParams }: { searchParams: Promis
           {tab === "deck" && <DeckTab {...props} />}
           {tab === "experiments" && <ExperimentsTab {...props} />}
           {tab === "features" && <FeaturesTab {...props} />}
+          {tab === "creators" && <CreatorsTab {...props} />}
           {tab === "people" && <PeopleTab {...props} />}
           {tab === "checks" && <ChecksTab {...props} />}
         </div>
