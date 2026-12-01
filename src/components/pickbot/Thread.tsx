@@ -108,6 +108,13 @@ export function PickbotThread({ initial }: { initial: ThreadView }) {
         setStream({ raw, kind });
       }
       const meta = all.includes(END) ? JSON.parse(all.slice(all.indexOf(END) + 1)) : null;
+      // Already answered (another tab or a double start; the error arrives inside the stream): just show it.
+      if (meta?.error?.code === "CONFLICT") {
+        await refresh();
+        setStream(null);
+        started.current = false;
+        return;
+      }
       if (meta?.error) throw new Error(meta.error.message);
       await refresh();
     } catch (e) {
