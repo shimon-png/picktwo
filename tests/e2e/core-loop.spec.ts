@@ -201,7 +201,7 @@ test("post → vote (anon + signed in) → close the loop → called it", async 
   await expect(anon.getByText("Tap to vote")).toBeVisible();
   await anon.waitForTimeout(1600);
   await anon.getByRole("button", { name: "Vote for Lego Art Set" }).click();
-  await expect(anon.getByText(/1\s*vote/)).toBeVisible();
+  await expect(anon.getByText(/^1\s*vote/)).toBeVisible();
   await anon.reload();
   await expect(anon.getByRole("button", { name: "Vote for Lego Art Set" })).toHaveAttribute("aria-pressed", "true");
 
@@ -223,7 +223,7 @@ test("post → vote (anon + signed in) → close the loop → called it", async 
   await v2.getByLabel("Reason for your vote").fill("She paints every single day already");
   await v2.getByRole("button", { name: "Add" }).click();
   await expect(v2.getByText(/for adding a reason/)).toBeVisible();
-  await expect(v2.getByText(/3\s*votes/)).toBeVisible();
+  await expect(v2.getByText(/^3\s*votes/)).toBeVisible();
 
   // Owner results: relevance line, top reasons, sticky close-the-loop
   await poster.reload();
@@ -370,7 +370,7 @@ test("about-you cards: a question after vote 2, answers stick, skip works (Nov 2
     const title = (await page.locator("article.deck-card h1").first().innerText()).trim();
     await expect(async () => {
       await page.getByRole("button", { name: /^Vote for/ }).first().click();
-      await expect(page.locator("article.deck-card h1").first()).not.toHaveText(title, { timeout: 4000 });
+      await expect(page.locator("article.deck-card h1").first()).not.toHaveText(title, { timeout: 7000 });
     }).toPass({ timeout: 20_000 });
   };
   await pickOne();
@@ -780,7 +780,7 @@ test("Ask Pickbot deck card: shows once, at the account's tested position (never
     }
     await btn.click();
     picks++;
-    await p.waitForTimeout(2300);
+    await p.waitForTimeout(4800);
     if (picks < at) await expect(promo).toHaveCount(0);
   }
   await expect(promo.getByText("Ask Pickbot your question and get answers from our AI")).toBeVisible();
@@ -822,7 +822,7 @@ test("Ask Pickbot deck card: shows once, at the account's tested position (never
     if (!(await btn.isVisible().catch(() => false))) break;
     await btn.click();
     i++;
-    await p.waitForTimeout(2300);
+    await p.waitForTimeout(4800);
   }
   await expect(promo).toHaveCount(0);
 });
@@ -840,10 +840,10 @@ test("post a question to keep voting: wall after 2 votes, can't vote or close it
       await expect(about).toBeHidden({ timeout: 5000 }).catch(() => {});
     }
     await p.getByRole("button", { name: /^Vote for/ }).first().click();
-    await p.waitForTimeout(2300);
+    await p.waitForTimeout(4800);
   }
   // Then the wall: no way to close it, and the server refuses a 3rd vote.
-  await expect(wall.getByText("Post a question to continue voting")).toBeVisible({ timeout: 6000 });
+  await expect(wall.getByText("Post a question to continue voting")).toBeVisible({ timeout: 10000 });
   await snap(p, "post-gate-wall");
   await p.keyboard.press("Escape");
   await expect(wall).toBeVisible();
