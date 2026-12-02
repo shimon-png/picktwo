@@ -513,13 +513,21 @@ test("guest gate: free votes, then sign up with an emailed code (needs DEV_LOGIN
   expect(after.some((a) => votedSlugs.has(a.slug))).toBe(false);
 });
 
-test("vote stack: a pick is final and the other photo steps aside", async ({ browser }) => {
+test("vote stack: a pick is final, both answers show their share and the pick says Your vote", async ({ browser }) => {
   const page = await newUser(browser, "changer");
   await page.goto("/vote");
   const [a, b] = await page.getByRole("button", { name: /^Vote for/ }).all();
   await a.click();
   await expect(a).toHaveAttribute("aria-pressed", "true");
-  await expect(b).toHaveCSS("opacity", "0");
+  // Both answers stay, each with its %, and only the pick carries the "Your vote" dot.
+  await expect(b).toHaveCSS("opacity", "1");
+  await expect(a.getByText("Your vote")).toBeVisible();
+  await expect(b.getByText("Your vote")).toHaveCount(0);
+  await expect(a.getByText(/^\d+%$/)).toBeVisible();
+  await expect(b.getByText(/^\d+%$/)).toBeVisible();
+  // A pick is final: tapping the other one changes nothing.
+  await b.click({ force: true });
+  await expect(b).toHaveAttribute("aria-pressed", "false");
 });
 
 test("profile setup prefills the username from the email: name + 4 digits, 'user' for a too-short name", async ({ browser }) => {
