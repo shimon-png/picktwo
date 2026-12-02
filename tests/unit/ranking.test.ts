@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { feedScore, relevance, diversify, shuffleFactor, shuffleSeed, SHUFFLE_MIN, type RankInput, type ViewerProfile } from "@/server/services/ranking";
+import { feedScore, relevance, diversify, launchFirst, shuffleFactor, shuffleSeed, SHUFFLE_MIN, type RankInput, type ViewerProfile } from "@/server/services/ranking";
 import { isCorrectVote, reputationScore } from "@/server/services/reputation";
 import { scrub } from "@/server/services/export";
 
@@ -88,5 +88,24 @@ describe("per-viewer shuffle", () => {
     for (const f of fs) expect(f).toBeGreaterThanOrEqual(SHUFFLE_MIN);
     for (const f of fs) expect(f).toBeLessThan(SHUFFLE_MIN + 1);
     expect(2 * SHUFFLE_MIN).toBeGreaterThan((SHUFFLE_MIN + 1) / 2 + 0.05);
+  });
+});
+
+describe("launch boost (launchFirst)", () => {
+  const items = [
+    { id: "a", v: 12 },
+    { id: "b", v: 0 },
+    { id: "c", v: 7 },
+    { id: "d", v: 4 },
+    { id: "e", v: 5 },
+  ];
+  const ids = (xs: { id: string }[]) => xs.map((x) => x.id).join("");
+  it("moves battles under the vote line to the front, keeping score order in each group", () => {
+    expect(ids(launchFirst(items, (x) => x.v, 5))).toBe("bdace");
+  });
+  it("is off at 0 and a no-op when nothing is under the line", () => {
+    expect(ids(launchFirst(items, (x) => x.v, 0))).toBe("abcde");
+    expect(ids(launchFirst(items, (x) => x.v, 1))).toBe("bacde");
+    expect(ids(launchFirst(items.filter((x) => x.v >= 5), (x) => x.v, 5))).toBe("ace");
   });
 });

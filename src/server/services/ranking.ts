@@ -36,6 +36,16 @@ export function feedScore(v: ViewerProfile, b: RankInput): number {
   return relevance(v, b) * (0.4 * urgency + 0.4 * needVotes + 0.2 * freshness) * b.priorityFactor;
 }
 
+/**
+ * Launch boost (Alex, Dec 2 2026): battles with fewer than `under` votes move to the front, each group keeping its
+ * incoming (score) order, so a brand-new real battle isn't stuck behind ones that already have votes. under ≤ 0 = off.
+ */
+export function launchFirst<T>(sorted: T[], votes: (x: T) => number, under: number): T[] {
+  if (!(under > 0)) return sorted;
+  const fresh = sorted.filter((x) => votes(x) < under);
+  return fresh.length ? [...fresh, ...sorted.filter((x) => votes(x) >= under)] : sorted;
+}
+
 /** Diversity pass: ≤2 consecutive from one category, ≤1 per author per 10 cards. */
 export function diversify<T extends { categoryId: string; authorId: string }>(sorted: T[], limit: number): T[] {
   const out: T[] = [];
