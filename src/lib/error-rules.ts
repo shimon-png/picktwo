@@ -30,7 +30,9 @@ export function cleanMessage(raw: unknown): string {
     .replace(/\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi, "<id>")
     .replace(/\b(?=[A-Za-z0-9_-]{16,}\b)(?=[^\s]*\d)[A-Za-z0-9_-]+\b/g, "<id>")
     // Ids inside API paths ("POST /api/battles/mCfN0GFG/vote"): one problem, not one per battle (Dec 1 2026).
-    .replace(/(\/api\/[a-z-]+\/)[A-Za-z0-9_-]{4,40}(?=\/|\s|$)/g, "$1[id]")
+    // Only id-looking segments (a digit, a capital or "_"), so /api/me/paused-notices stays itself (Dec 2 2026: every
+    // /api/me/… route showed up as one "/api/me/[id]" problem).
+    .replace(/(\/api\/[a-z-]+\/)(?=[A-Za-z0-9_-]*[0-9A-Z_])[A-Za-z0-9_-]{4,40}(?=\/|\s|$)/g, "$1[id]")
     .slice(0, 300) || "(no message)";
 }
 
@@ -113,6 +115,8 @@ const THIRD_PARTY = [
   /\bruntime\.(sendMessage|connect)\b/, /\b(chrome|browser)\.runtime\b/, /Extension context invalidated/i,
   // Safari hides extension scripts behind webkit-masked-url://hidden/ (Dec 2 2026: "response.innerHTML" on /vote).
   /webkit-masked-url:/i,
+  // Microsoft's link scanners (Outlook / Defender Safe Links, Bing previews) open emailed links in a WebView that throws this.
+  /Object Not Found Matching Id:\d+/,
 ];
 export function isThirdPartyNoise(message: string | null | undefined, stack?: string | null): boolean {
   const text = `${message ?? ""}\n${stack ?? ""}`;
