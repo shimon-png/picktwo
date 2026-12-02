@@ -85,3 +85,21 @@ describe("not our bug + explanations", () => {
     expect(isNotOurBug("Cannot read properties of undefined (reading 'votesA')")).toBe(false);
   });
 });
+
+describe("network blips (Dec 2 2026)", () => {
+  it("retries reads, votes and skips only", async () => {
+    const { isRetryable } = await import("@/lib/error-rules");
+    expect(isRetryable("GET", "/api/me/paused-notices")).toBe(true);
+    expect(isRetryable("POST", "/api/battles/mCfN0GFG/vote")).toBe(true);
+    expect(isRetryable("POST", "/api/battles/mCfN0GFG/skip")).toBe(true);
+    expect(isRetryable("POST", "/api/battles")).toBe(false);
+    expect(isRetryable("POST", "/api/messages/alex")).toBe(false);
+    expect(isRetryable("POST", "/api/post-gate")).toBe(false);
+    expect(isRetryable("DELETE", "/api/battles/x/vote")).toBe(false);
+  });
+  it("treats Safari's hidden extension scripts as not our bug", () => {
+    expect(isNotOurBug("undefined is not an object (evaluating 'response.innerHTML')", "@webkit-masked-url://hidden/:2:1234")).toBe(true);
+    expect(isNotOurBug("Invalid call to runtime.sendMessage(). Tab not found.")).toBe(true);
+    expect(isNotOurBug("Cannot read properties of undefined (reading 'x')", "at /_next/static/chunks/app.js:1:2")).toBe(false);
+  });
+});
