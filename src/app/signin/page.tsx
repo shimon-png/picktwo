@@ -1,4 +1,6 @@
 import { redirect } from "next/navigation";
+import { headers } from "next/headers";
+import { isAppUserAgent } from "@/lib/native";
 import { signIn, enabledProviders } from "@/server/auth";
 import { getCurrentUser } from "@/server/viewer";
 import { SignupFlow } from "@/components/auth/SignupFlow";
@@ -13,6 +15,8 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
   const sp = await searchParams;
   const callbackUrl = safeCallback(sp.callbackUrl);
   if (await getCurrentUser()) redirect(callbackUrl);
+  // The iPhone app signs in by email code only (Google blocks app web views; Apple would require Sign in with Apple).
+  const showGoogle = enabledProviders.google && !isAppUserAgent((await headers()).get("user-agent"));
 
   async function googleAction() {
     "use server";
@@ -37,7 +41,7 @@ export default async function SignInPage({ searchParams }: { searchParams: Promi
       </div>
       {sp.error && <p className="rounded-xl bg-red-50 p-3 text-sm text-red-700">Something went wrong signing you in. Please try again.</p>}
       <div className="card space-y-4 p-5">
-        {enabledProviders.google && (
+        {showGoogle && (
           <form action={googleAction}>
             <button className="btn-outline w-full py-3">
               <svg viewBox="0 0 24 24" className="size-5" aria-hidden>

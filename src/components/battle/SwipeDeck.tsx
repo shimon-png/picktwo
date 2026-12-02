@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { haptic } from "@/lib/native";
 import { handlePostRequired, openPostGate } from "@/components/battle/PostGate";
 import { ExpertBadge } from "@/components/ui/ExpertBadge";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -80,11 +81,9 @@ const THROW_MS = 340;
 const RESULT_MS = 2000; // how long both answers and their scores show before the next battle (Alex, Dec 2: 2s)
 const FLY_MS = 280;
 
-/** Short buzz where the browser supports it (Android Chrome; iOS Safari has no web vibration). */
+/** Short buzz: the haptic engine in the iPhone app, web vibration on Android Chrome (iOS Safari has none). */
 function buzz(ms: number) {
-  try {
-    navigator.vibrate?.(ms);
-  } catch {}
+  haptic(ms);
 }
 
 export function SwipeDeck({

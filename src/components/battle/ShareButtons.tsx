@@ -1,5 +1,6 @@
 "use client";
 import { useState } from "react";
+import { nativeShare } from "@/lib/native";
 import { Check, Mail, MessageCircle, MessageSquare, Share2 } from "lucide-react";
 import { toast } from "@/lib/client";
 import { TONE_CLASSES } from "@/lib/constants";
@@ -38,6 +39,7 @@ export function ShareGrid({ url, title }: { url: string; title: string }) {
   const text = `Help me choose: ${title}`;
   const enc = encodeURIComponent;
   async function more() {
+    if (await nativeShare({ title, text, url })) return;
     if (navigator.share) {
       try {
         await navigator.share({ title, text, url });
@@ -82,6 +84,7 @@ export function ShareGrid({ url, title }: { url: string; title: string }) {
 /** Icon-only share (results top bar, visitor view). */
 export function ShareIconButton({ url, title, className, children }: { url: string; title: string; className?: string; children?: React.ReactNode }) {
   async function share() {
+    if (await nativeShare({ title, text: `Help me choose: ${title}`, url })) return;
     if (navigator.share) {
       try {
         await navigator.share({ title, text: `Help me choose: ${title}`, url });

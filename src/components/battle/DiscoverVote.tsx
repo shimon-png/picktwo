@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { haptic } from "@/lib/native";
 import { handlePostRequired, openPostGate } from "@/components/battle/PostGate";
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -44,7 +45,7 @@ export function DiscoverVote({ initial, source }: { initial: V; source: "discove
         body: { side, dwellMs: Date.now() - mountedAt.current, source },
       });
       markDone(v.id);
-      navigator.vibrate?.(12);
+      haptic(12);
       toast(r.points > 0 ? `Vote counted · +${r.points} ⚡` : "Vote counted", r.points > 0 ? "pp" : "ok");
       setPP(r.ppBalance);
       // Group B of the sign-up gate test: show the closable dialog; closing it goes back as usual.

@@ -11,6 +11,7 @@ export type ParsedDevice = { platform: Platform; osVersion: string | null; brows
 
 /** In-app browsers mark their user-agent; it also says where the visit came from. First match wins. */
 const IN_APP: [RegExp, string][] = [
+  [/CrowdPickApp\//, "crowdpick_app"], // our own iPhone app (mobile/)
   [/Twitter(Android)?\b|TwitterAndroid/i, "x"],
   [/Instagram/i, "instagram"],
   [/FBAN|FBAV|FB_IAB|FBIOS/i, "facebook"],
