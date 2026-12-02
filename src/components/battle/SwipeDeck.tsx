@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { Pause } from "lucide-react";
 import { handlePostRequired, openPostGate } from "@/components/battle/PostGate";
 import { ExpertBadge } from "@/components/ui/ExpertBadge";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -29,7 +30,7 @@ import { wink } from "@/components/layout/Logo";
 import { RollCard } from "./RollCard";
 import { isRollMilestone, ROLL_KEY } from "@/lib/streak";
 import { PhotoFlag } from "./PhotoFlag";
-import { ResultFill, ResultTiles } from "./ResultFill";
+import { ResultBars } from "./ResultBars";
 import { rescueIndex } from "@/server/services/ranking";
 import { cardKind, contentHash, currentSessionId, logEvent } from "@/lib/events";
 import { MIX, TOPIC_COOKIE, pickerDue, streakTopic, topicGate, topicLabel, type DeckTopic, type TopicId } from "@/lib/topics";
@@ -68,14 +69,15 @@ type VoteRes = { postGate?: boolean; results: { a: number; b: number; total: num
 
 /**
  * Two ways to pick (Alex, Nov 21 2026): tap the photo you want, or swipe away the one you don't.
- * Either way both answers stay side by side and fill up to their share with a big %, the pick gets a
- * "Your vote" dot (ResultFill), people like you + Experts show as tiles underneath (Alex, Dec 2 2026),
- * it holds for RESULT_MS, then the next battle comes up by itself.
+ * Either way the chosen photo grows to fill the card and shows result bars (Everyone, people like you,
+ * plus Experts once expert votes exist). Results (Alex, Dec 2 2026, option 1 "Slower + hold" of 5 in
+ * /mnt/project-files/previews/results-options/): they hold for RESULT_MS with a countdown bar, pressing
+ * and holding the card pauses it ("Hold to keep looking"), then the next battle comes up by itself.
  */
 const AWAY_FRAC = 0.28; // drag past this share of the card width to swipe a photo away…
 const FLING_PX_MS = 0.55; // …or flick faster than this
 const THROW_MS = 340;
-const RESULT_MS = 2000; // how long both answers and their scores show before the next battle (Alex, Dec 2: 2s)
+const RESULT_MS = 4000; // how long the picked photo and its scores show before the next battle (Alex, Dec 2: slower)
 const FLY_MS = 280;
 
 /** Short buzz where the browser supports it (Android Chrome; iOS Safari has no web vibration). */
@@ -168,6 +170,42 @@ export function SwipeDeck({
   const pendingMind = useRef<MindSlot | null>(null);
   const [likeYou, setLikeYou] = useState<LikeYou | null>(null);
   const likeYouShown = useRef(false);
+  // The result's countdown to the next battle; pressing and holding the card pauses it.
+  const nextTimer = useRef<{ id: ReturnType<typeof setTimeout> | null; fire: () => void; left: number; at: number } | null>(null);
+  const [countdown, setCountdown] = useState<{ total: number; paused: boolean } | null>(null);
+  useEffect(() => () => {
+    if (nextTimer.current?.id) clearTimeout(nextTimer.current.id);
+  }, []);
+  function startNext(fire: () => void, ms: number) {
+    const t = {
+      id: null as ReturnType<typeof setTimeout> | null,
+      left: ms,
+      at: Date.now(),
+      fire: () => {
+        nextTimer.current = null;
+        setCountdown(null);
+        fire();
+      },
+    };
+    t.id = setTimeout(t.fire, ms);
+    nextTimer.current = t;
+    setCountdown({ total: ms, paused: false });
+  }
+  function holdNext() {
+    const t = nextTimer.current;
+    if (!t?.id) return;
+    clearTimeout(t.id);
+    t.id = null;
+    t.left = Math.max(0, t.left - (Date.now() - t.at));
+    setCountdown((c) => c && { ...c, paused: true });
+  }
+  function releaseNext() {
+    const t = nextTimer.current;
+    if (!t || t.id) return;
+    t.at = Date.now();
+    t.id = setTimeout(t.fire, t.left);
+    setCountdown((c) => c && { ...c, paused: false });
+  }
   const [voted, setVoted] = useState<Side | null>(null);
   const [result, setResult] = useState<{ a: number; b: number; total: number } | null>(null);
   const [fly, setFly] = useState<-1 | 1 | 0>(0);
@@ -467,7 +505,7 @@ export function SwipeDeck({
     document.addEventListener("mouseout", onLeave);
   }
 
-  // Every pick (tap, swipe-away, ← / →): both answers fill to their share, the scores show for
+  // Every pick (tap, swipe-away, ← / →): the pick fills the card, its scores show for
   // RESULT_MS, then the next battle.
   async function pick(side: Side, method: PickMethod, dir: -1 | 1 = side === "A" ? -1 : 1) {
     if (!card || voted || fly || roll || about || taste || promo || mind || askingNow || picker || streak || switching) return;
@@ -478,8 +516,6 @@ export function SwipeDeck({
       setThrown(null);
       return;
     }
-    // Swipe-away: once the loser has flown off it comes back to its half, so both answers show their share.
-    if (method === "swipe") setTimeout(() => setThrown(null), Math.max(0, THROW_MS - (Date.now() - started)));
     const n = ++rollCount.current;
     try {
       sessionStorage.setItem(ROLL_KEY, String(n));
@@ -504,7 +540,7 @@ export function SwipeDeck({
       }
     }
     setTimeout(() => buzz(10), 120);
-    setTimeout(() => {
+    startNext(() => {
       advance(dir);
       const special = !!pendingAbout.current || !!pendingTaste.current || !!pendingMind.current;
       if (pendingMind.current) {
@@ -571,7 +607,7 @@ export function SwipeDeck({
           askingNext.current = api<{ card: AskingCardData | null }>("/api/asking").then((r) => r.card, () => null);
         }
       }
-    }, Math.max(0, (likeYouShown.current ? likeYouMs : RESULT_MS) - (Date.now() - started)));
+    }, Math.max(0, (likeYouShown.current ? Math.max(likeYouMs, RESULT_MS) : RESULT_MS) - (Date.now() - started)));
   }
 
   // Swipe away: that photo flies off and the other one is the pick.
@@ -719,8 +755,6 @@ export function SwipeDeck({
   const armed = !!grab && Math.abs(grab.dx) > (cardRef.current?.offsetWidth ?? 360) * AWAY_FRAC;
   // The photo that fills the card: the tapped pick, or the one left after a swipe-away.
   const winner: Side | null = thrown ? other(thrown.side) : voted;
-  // Results (Alex, Dec 2 2026): both answers stay side by side and fill up to their share.
-  const showing = !!voted && !!result && !thrown;
   const EASE = "cubic-bezier(.2,1,.3,1)";
   const MOVE = `left 380ms ${EASE}, width 380ms ${EASE}, transform 320ms cubic-bezier(.2,1.4,.4,1), opacity 240ms ease, box-shadow 240ms ease`;
 
@@ -736,9 +770,16 @@ export function SwipeDeck({
         boxShadow: "0 30px 60px rgba(0,0,0,.28)",
       };
     }
-    // Results: both halves stay; the pick glows in its side colour.
-    if (winner === s) return { ...half, zIndex: 10, boxShadow: s === "A" ? "var(--shadow-glow-a)" : "var(--shadow-glow-b)", transition: MOVE };
-    if (winner) return thrown ? { ...half, transition: "none" } : { ...half, transition: "opacity 240ms ease" };
+    if (winner === s)
+      return {
+        left: 0,
+        width: "100%",
+        zIndex: 10,
+        boxShadow: s === "A" ? "var(--shadow-glow-a)" : "var(--shadow-glow-b)",
+        transition: MOVE,
+      };
+    // The one not picked (after a tap) steps back out of the way.
+    if (winner) return { ...half, transform: "scale(0.9)", opacity: 0, pointerEvents: "none", transition: MOVE };
     if (grab?.side === s)
       return {
         ...half,
@@ -865,6 +906,10 @@ export function SwipeDeck({
           aria-label={card.title}
           className="deck-card animate-pop absolute inset-0 flex select-none flex-col rounded-[20px] bg-white p-4 shadow-card"
           style={style}
+          onPointerDown={countdown ? holdNext : undefined}
+          onPointerUp={countdown ? releaseNext : undefined}
+          onPointerCancel={countdown ? releaseNext : undefined}
+          onPointerLeave={countdown ? releaseNext : undefined}
         >
           <div className="flex items-center gap-2 text-xs text-zinc-500">
             {card.authorHandle ? (
@@ -935,12 +980,21 @@ export function SwipeDeck({
                   ring={winner === s}
                   hot={!!grab && grab.side !== s && armed}
                   big
-                  compact={showing && !!(s === "A" ? card.imageA : card.imageB)}
+                  quiet={winner === s && !!result}
                   className="absolute inset-0"
-                />
-                {showing && result && (
-                  <ResultFill side={s} label={s === "A" ? card.labelA : card.labelB} photo={!!(s === "A" ? card.imageA : card.imageB)} score={result} mine={voted === s} />
-                )}
+                >
+                  {winner === s && result && (
+                    <ResultBars
+                      big
+                      side={s}
+                      everyone={result}
+                      experts={card.expert}
+                      likeYou={likeYou}
+                      onUnlock={(q) => setAbout({ id: q })}
+                      onPhoto={!!(s === "A" ? card.imageA : card.imageB)}
+                    />
+                  )}
+                </OptionFace>
                 {grab?.side === s && (
                   <span
                     aria-hidden
@@ -971,7 +1025,11 @@ export function SwipeDeck({
           </div>
 
           {winner ? (
-            result && <ResultTiles side={winner} everyone={result} experts={card.expert} likeYou={likeYou} onUnlock={(q) => setAbout({ id: q })} />
+            countdown ? (
+              <NextBattleIn total={countdown.total} paused={countdown.paused} left={() => nextTimer.current?.left ?? 0} at={() => nextTimer.current?.at ?? Date.now()} />
+            ) : (
+              <div className="mt-3 h-[38px]" />
+            )
           ) : (
             <div className="mt-3 flex items-center justify-between text-xs text-zinc-500">
               <span>Tap your pick, or swipe the other one away</span>
@@ -995,5 +1053,35 @@ function AuthorDot({ handle, image, tone }: { handle: string; image: string | nu
     <span className={cn("inline-flex size-5 shrink-0 items-center justify-center rounded-full text-[11px]", tone)} aria-hidden>
       {handle.replace(/^@/, "")[0]?.toUpperCase()}
     </span>
+  );
+}
+
+/**
+ * Under a result: a countdown bar to the next battle and "Hold to keep looking" (pressing and holding the card pauses
+ * it; Alex, Dec 2 2026). The bar is one CSS animation that pauses with the timer, so it never drifts from it.
+ */
+function NextBattleIn({ total, paused, left, at }: { total: number; paused: boolean; left: () => number; at: () => number }) {
+  const [, tick] = useState(0);
+  useEffect(() => {
+    if (paused) return;
+    const id = setInterval(() => tick((n) => n + 1), 200);
+    return () => clearInterval(id);
+  }, [paused]);
+  const remaining = paused ? left() : Math.max(0, left() - (Date.now() - at()));
+  return (
+    <div className="mt-3" aria-live="off">
+      <div className="h-1.5 overflow-hidden rounded-full bg-surface">
+        <div
+          className="h-full rounded-full bg-a"
+          style={{ animation: `cp-countdown ${total}ms linear forwards`, animationPlayState: paused ? "paused" : "running" }}
+        />
+      </div>
+      <div className="mt-2 flex items-center justify-between text-[13px] text-zinc-500">
+        <span>{paused ? "Paused" : `Next battle in ${Math.max(1, Math.ceil(remaining / 1000))}s`}</span>
+        <span className="inline-flex items-center gap-1 font-semibold text-ink">
+          <Pause className="size-3.5" aria-hidden /> {paused ? "Let go to continue" : "Hold to keep looking"}
+        </span>
+      </div>
+    </div>
   );
 }
