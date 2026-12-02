@@ -26,6 +26,7 @@ import {
   peopleForRate,
   pickGateEmailArm,
   summarizeGateEmail,
+  tradeoff,
   type GateEmailArm,
   type GateEmailPerson,
 } from "./gate-email-rules";
@@ -131,6 +132,8 @@ export async function gateEmailResults() {
     votes: number;
     saw_wall: boolean;
     posted: boolean;
+    battles: number;
+    signed_up: boolean;
     saw_email: boolean;
     gave_email: boolean;
     returned: boolean;
@@ -157,6 +160,10 @@ export async function gateEmailResults() {
       EXISTS (SELECT 1 FROM analytics_event g WHERE g.name = 'post_gate_shown' AND (g.user_id = p.acct OR g.device_id = p.did)) AS saw_wall,
       (EXISTS (SELECT 1 FROM battle b WHERE b.author_id = p.acct AND b.created_at >= p.created_at)
         OR EXISTS (SELECT 1 FROM battle b JOIN "user" gu ON gu.id = b.author_id WHERE gu.guest_device_id = p.did)) AS posted,
+      ((SELECT count(*)::int FROM battle b WHERE b.author_id = p.acct AND b.created_at >= p.created_at)
+        + (SELECT count(*)::int FROM battle b JOIN "user" gu ON gu.id = b.author_id WHERE gu.guest_device_id = p.did
+            AND (p.acct IS NULL OR b.author_id <> p.acct))) AS battles,
+      EXISTS (SELECT 1 FROM "user" su WHERE su.id = p.acct AND su.email IS NOT NULL AND su.onboarded_at IS NOT NULL AND su.banned_at IS NULL) AS signed_up,
       EXISTS (SELECT 1 FROM analytics_event g WHERE g.name IN ('post_notify_shown', 'email_gate_shown') AND (g.user_id = p.acct OR g.device_id = p.did)) AS saw_email,
       EXISTS (SELECT 1 FROM "user" su WHERE su.id = p.acct AND su.email IS NOT NULL AND su.banned_at IS NULL) AS gave_email,
       EXISTS (SELECT 1 FROM analytics_event r WHERE r.name = 'session_start' AND (r.user_id = p.acct OR r.device_id = p.did)
@@ -169,6 +176,8 @@ export async function gateEmailResults() {
       votes: Number(r.votes),
       sawWall: r.saw_wall,
       posted: r.posted,
+      battles: Number(r.battles),
+      signedUp: r.signed_up,
       sawEmail: r.saw_email,
       gaveEmail: r.gave_email,
       returned: r.returned,
@@ -184,10 +193,11 @@ export async function gateEmailResults() {
           pVotes: a === GATE_EMAIL_CONTROL ? null : meansP(c.voteList, t.voteList),
           pPosted: a === GATE_EMAIL_CONTROL ? null : twoProportionP(c.posted, c.people, t.posted, t.people),
           pEmail: a === GATE_EMAIL_CONTROL ? null : twoProportionP(c.gaveEmail, c.people, t.gaveEmail, t.people),
+          pSignup: a === GATE_EMAIL_CONTROL ? null : twoProportionP(c.signedUp, c.people, t.signedUp, t.people),
         },
       ];
     }),
-  ) as Record<GateEmailArm, { pVotes: number | null; pPosted: number | null; pEmail: number | null }>;
+  ) as Record<GateEmailArm, { pVotes: number | null; pPosted: number | null; pEmail: number | null; pSignup: number | null }>;
 
   // How long until it can tell? New people per day: the test's own pace once running, else the baseline day.
   const inTest = GATE_EMAIL_ARMS.reduce((t, a) => t + s.arms[a].people, 0);
@@ -205,6 +215,7 @@ export async function gateEmailResults() {
   return {
     ...s,
     vs,
+    tradeoff: tradeoff(s.arms, s.baseline),
     from: e.gateEmailTestFrom,
     startedAt: start && Date.now() >= start.getTime() ? start.toISOString() : null,
     startsAt: start?.toISOString() ?? null,

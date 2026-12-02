@@ -13,6 +13,7 @@ import {
   peopleForRate,
   pickGateEmailArm,
   summarizeGateEmail,
+  tradeoff,
 } from "@/server/services/gate-email-rules";
 import { ECONOMY_DEFAULTS } from "@/lib/constants";
 
@@ -101,5 +102,44 @@ describe("readout", () => {
     expect(peopleForMean([1], 0.25)).toBeNull();
     expect(daysNeeded(700, 300)).toBe(14);
     expect(daysNeeded(null, 300)).toBeNull();
+  });
+});
+
+describe("votes × battles × sign-ups trade-off", () => {
+  const person = (arm: "g2_opt" | "g3_opt" | "g4_req", votes: number, battles: number, signedUp: boolean) => ({
+    arm,
+    votes,
+    sawWall: true,
+    posted: battles > 0,
+    battles,
+    signedUp,
+    sawEmail: battles > 0,
+    gaveEmail: signedUp,
+    returned: false,
+  });
+  it("puts all three side by side with changes vs control and marks the best trade-offs", () => {
+    const s = summarizeGateEmail([
+      person("g2_opt", 2, 1, false),
+      person("g2_opt", 4, 0, true),
+      person("g3_opt", 6, 1, false),
+      person("g3_opt", 8, 1, false),
+      person("g4_req", 1, 0, false),
+      person("g4_req", 1, 0, false),
+    ]);
+    const rows = tradeoff(s.arms, s.baseline);
+    const c = rows.find((r) => r.key === "g2_opt")!;
+    const g3 = rows.find((r) => r.key === "g3_opt")!;
+    const g4 = rows.find((r) => r.key === "g4_req")!;
+    expect(rows[0].key).toBe("baseline");
+    expect(c).toMatchObject({ people: 2, votesPer: 3, battlesPer100: 50, signupRate: 0.5 });
+    expect(g3.vsControl.votes).toBeCloseTo(1.333, 2);
+    expect(g3.vsControl.battles).toBeCloseTo(1, 5);
+    expect(g3.vsControl.signups).toBe(-1);
+    // g3 wins votes + battles, control wins sign-ups: both on the frontier; g4_req loses on all three.
+    expect(g3.frontier).toBe(true);
+    expect(c.frontier).toBe(true);
+    expect(g4.frontier).toBe(false);
+    // Empty groups are never "best".
+    expect(rows.find((r) => r.key === "g2_req")!.frontier).toBe(false);
   });
 });

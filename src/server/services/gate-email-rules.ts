@@ -103,6 +103,10 @@ export type GateEmailPerson = {
   /** Saw the "post a question" wall. */
   sawWall: boolean;
   posted: boolean;
+  /** Battles they posted since joining (a person can post more than one). */
+  battles?: number;
+  /** Signed up: an account with an email that finished onboarding (the Brain's sign-up rule). */
+  signedUp?: boolean;
   /** Saw the email box after posting (required or optional). */
   sawEmail: boolean;
   /** Has an account with an email (gave it at any point). */
@@ -115,6 +119,8 @@ export type GateEmailArmStats = {
   votes: number;
   sawWall: number;
   posted: number;
+  battles: number;
+  signedUp: number;
   sawEmail: number;
   gaveEmail: number;
   /** Saw the email box and never gave an email (left at the lock). */
@@ -129,6 +135,8 @@ export function armStats(people: GateEmailPerson[]): GateEmailArmStats {
     votes: people.reduce((t, p) => t + p.votes, 0),
     sawWall: people.filter((p) => p.sawWall).length,
     posted: people.filter((p) => p.posted).length,
+    battles: people.reduce((t, p) => t + (p.battles ?? (p.posted ? 1 : 0)), 0),
+    signedUp: people.filter((p) => p.signedUp ?? p.gaveEmail).length,
     sawEmail: people.filter((p) => p.sawEmail).length,
     gaveEmail: people.filter((p) => p.gaveEmail).length,
     leftAtEmail: people.filter((p) => p.sawEmail && !p.gaveEmail).length,
@@ -171,4 +179,57 @@ export function peopleForRate(p: number, rel: number): number | null {
 export function daysNeeded(need: number | null, perDay: number, groups = GATE_EMAIL_ARMS.length): number | null {
   if (need == null || perDay <= 0) return null;
   return Math.ceil((need * groups) / perDay);
+}
+
+/** One group on the votes × battles × sign-ups trade-off. Rates are per person in the group. */
+export type TradeoffRow = {
+  key: GateEmailArm | "baseline";
+  people: number;
+  votesPer: number | null;
+  /** Battles posted per 100 people. */
+  battlesPer100: number | null;
+  /** Share who signed up (gave an email and finished sign-up). */
+  signupRate: number | null;
+  /** Change vs the control group (wall after 2 · email optional), as a fraction; null for control/baseline or no data. */
+  vsControl: { votes: number | null; battles: number | null; signups: number | null };
+  /** No other group beats it on all three at once (only among groups with people). */
+  frontier: boolean;
+};
+
+/**
+ * Alex (Dec 2): every read of this test shows votes, battles and sign-ups side by side, so the trade-off between
+ * a later wall (more votes), fewer battles, and a required email (more sign-ups) is visible at a glance.
+ */
+export function tradeoff(arms: Record<GateEmailArm, GateEmailArmStats>, baseline?: GateEmailArmStats): TradeoffRow[] {
+  const base = (s: GateEmailArmStats) => ({
+    people: s.people,
+    votesPer: s.people ? s.votes / s.people : null,
+    battlesPer100: s.people ? (100 * s.battles) / s.people : null,
+    signupRate: s.people ? s.signedUp / s.people : null,
+  });
+  const c = base(arms[GATE_EMAIL_CONTROL]);
+  const rel = (v: number | null, ref: number | null) => (v == null || ref == null || ref === 0 ? null : (v - ref) / ref);
+  const rows = GATE_EMAIL_ARMS.map((a) => {
+    const r = base(arms[a]);
+    return {
+      key: a,
+      ...r,
+      vsControl:
+        a === GATE_EMAIL_CONTROL
+          ? { votes: null, battles: null, signups: null }
+          : { votes: rel(r.votesPer, c.votesPer), battles: rel(r.battlesPer100, c.battlesPer100), signups: rel(r.signupRate, c.signupRate) },
+      frontier: false,
+    } as TradeoffRow;
+  });
+  const live = rows.filter((r) => r.people > 0);
+  const val = (r: TradeoffRow) => [r.votesPer ?? 0, r.battlesPer100 ?? 0, r.signupRate ?? 0];
+  for (const r of live) {
+    const v = val(r);
+    r.frontier = !live.some((o) => {
+      if (o === r) return false;
+      const w = val(o);
+      return w.every((x, i) => x >= v[i]) && w.some((x, i) => x > v[i]);
+    });
+  }
+  return baseline ? [{ key: "baseline", ...base(baseline), vsControl: { votes: null, battles: null, signups: null }, frontier: false }, ...rows] : rows;
 }
