@@ -293,6 +293,16 @@ export const ECONOMY_DEFAULTS = {
   openerOn: 1,
   /** A battle needs this many deck decisions (votes + skips by real people) to count as proven for the opener. */
   openerMinDecisions: 20,
+  /** First cards (Shimon, Dec 2 2026; services/first-cards-rules.ts): 1 = someone who hasn't voted or skipped yet gets `firstCardsShow` battles picked at random from the `firstCardsPool` battles new visitors vote on most (deck and homepage hero); replaces the single opener. 0 = off (back to the opener). The engagement holdout keeps the old order. */
+  firstCardsOn: 1,
+  firstCardsPool: 5,
+  firstCardsShow: 3,
+  /** New-visitor views after which a battle's own first-timer vote rate counts as much as its fallback (general vote rate). */
+  firstCardsMinSeen: 10,
+  /** Start of the "First cards" test on Brain → Experiments (New York YYYYMMDDHHmm); browsers first seen from then count. */
+  firstCardsFrom: 202612021200,
+  /** Deck + homepage hero after the first cards (everyone): each slot is a real person's battle with this chance (0–1), else the battle most likely to get a vote. 1 = real people's battles always first (the old rule). */
+  realShare: 0.67,
   /** Skip-streak rescue: after this many skips in a row, the deck brings the remaining card people vote on most to the front. 0 = off. */
   skipRescueAfter: 2,
   /** Data brain Phase 4: win-back emails to people drifting away. 0 = off (default), 1 = on. */

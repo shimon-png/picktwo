@@ -607,6 +607,8 @@ export type BattleCard = {
   pickRate?: number;
   /** This card is the opener: the proven first card for someone new (feed only). */
   opener?: boolean;
+  /** One of the first cards for someone new (feed only; services/first-cards-rules.ts). */
+  firstPick?: boolean;
 };
 
 export async function battleCards(where: ReturnType<typeof and>, limit = 20): Promise<BattleCard[]> {
