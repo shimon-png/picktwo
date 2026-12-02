@@ -6,7 +6,7 @@ import { openLoopCountsFor } from "./points";
 import { priorityFactor } from "./priority";
 import { firstCardStats } from "./first-cards";
 import { baseRate, deckFirstRate, heroFirstRate, mixLanes, pickFirst } from "./first-cards-rules";
-import { feedScore, tieredPick, diversify, shuffleFactor, shuffleSeed, engagementFactor, inHoldout, skipFactor, averagePickRate, hotFactor, gapFactor, isGenericPhoto, genericFactor, pickOpener, pickRate, launchFirst, type ViewerProfile } from "./ranking";
+import { feedScore, tieredPick, diversify, shuffleFactor, shuffleSeed, engagementFactor, inHoldout, skipFactor, averagePickRate, hotFactor, gapFactor, isGenericPhoto, genericFactor, pickOpener, pickRate, type ViewerProfile } from "./ranking";
 import { missingAxesFor } from "./taste-profile";
 import { battleAxes } from "@/lib/taste-profile";
 import { friendIds, hydrateCards, type BattleCard } from "./battles";
@@ -203,8 +203,7 @@ export async function getDeck(
       : [];
     for (const x of first) firstIds.add(x.row.b.id);
     const rest = scored.filter((x) => !x.featured && !firstIds.has(x.row.b.id));
-    // Launch boost: real battles still short of their first few votes go ahead of the other real ones.
-    const real = diversify(launchFirst(rest.filter((x) => x.human), (x) => x.row.b.votesA + x.row.b.votesB, economy.launchBoostVotes), limit);
+    const real = diversify(rest.filter((x) => x.human), limit);
     const others = rest.filter((x) => !x.human);
     // The "gets votes" lane: for someone new, by first-timer vote rate; for everyone else, seeds that fill a missing
     // taste trait first, then by score (which already carries the vote-vs-skip signal).

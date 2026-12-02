@@ -303,8 +303,6 @@ export const ECONOMY_DEFAULTS = {
   firstCardsFrom: 202612021200,
   /** Deck + homepage hero after the first cards (everyone): each slot is a real person's battle with this chance (0–1), else the battle most likely to get a vote. 1 = real people's battles always first (the old rule). */
   realShare: 0.67,
-  /** Launch boost (Alex, Dec 2 2026): a real person's battle with fewer than this many votes goes ahead of the other real people's battles in the deck, so every new question gets its first votes fast instead of queuing behind ones that already have votes. 0 = off. The engagement holdout keeps the old order. */
-  launchBoostVotes: 5,
   /** Skip-streak rescue: after this many skips in a row, the deck brings the remaining card people vote on most to the front. 0 = off. */
   skipRescueAfter: 2,
   /** Data brain Phase 4: win-back emails to people drifting away. 0 = off (default), 1 = on. */
