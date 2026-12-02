@@ -4,7 +4,9 @@ import { battles, users, votes, follows, blocks, outcomes, type User } from "../
 import { getEconomy } from "./config";
 import { openLoopCountsFor } from "./points";
 import { priorityFactor } from "./priority";
-import { feedScore, tieredPick, shuffleFactor, shuffleSeed, engagementFactor, inHoldout, skipFactor, averagePickRate, hotFactor, gapFactor, isGenericPhoto, genericFactor, pickOpener, pickRate, type ViewerProfile } from "./ranking";
+import { firstCardStats } from "./first-cards";
+import { baseRate, deckFirstRate, heroFirstRate, mixLanes, pickFirst } from "./first-cards-rules";
+import { feedScore, tieredPick, diversify, shuffleFactor, shuffleSeed, engagementFactor, inHoldout, skipFactor, averagePickRate, hotFactor, gapFactor, isGenericPhoto, genericFactor, pickOpener, pickRate, type ViewerProfile } from "./ranking";
 import { missingAxesFor } from "./taste-profile";
 import { battleAxes } from "@/lib/taste-profile";
 import { friendIds, hydrateCards, type BattleCard } from "./battles";
@@ -15,9 +17,9 @@ import { activeMindTopic } from "./mind";
 import { mindFactor } from "@/lib/mind";
 import { MIX, countTopics, topicOf, type DeckTopic, type TopicId } from "@/lib/topics";
 
-export type FeedItem = BattleCard & { score: number; topic?: TopicId; arm?: "engine" | "holdout"; featured?: boolean; human?: boolean; opener?: boolean; pickRate?: number; debug?: Record<string, number> };
+export type FeedItem = BattleCard & { score: number; topic?: TopicId; arm?: "engine" | "holdout"; featured?: boolean; human?: boolean; opener?: boolean; firstPick?: boolean; firstRate?: number; heroRate?: number; pickRate?: number; debug?: Record<string, number> };
 
-export async function getFeed(viewer: { user: User | null; deviceId: string | null }, opts: { limit?: number; debug?: boolean; topic?: DeckTopic } = {}) {
+export async function getFeed(viewer: { user: User | null; deviceId: string | null }, opts: { limit?: number; debug?: boolean; topic?: DeckTopic; hero?: boolean } = {}) {
   return (await getDeck(viewer, opts)).items;
 }
 
@@ -27,7 +29,7 @@ export async function getFeed(viewer: { user: User | null; deviceId: string | nu
  */
 export async function getDeck(
   viewer: { user: User | null; deviceId: string | null },
-  opts: { limit?: number; debug?: boolean; topic?: DeckTopic } = {},
+  opts: { limit?: number; debug?: boolean; topic?: DeckTopic; hero?: boolean } = {},
 ): Promise<{ items: FeedItem[]; counts: Record<TopicId, number> }> {
   const limit = opts.limit ?? 20;
   const economy = await getEconomy();
@@ -128,11 +130,28 @@ export async function getDeck(
   const eWeight = arm === "engine" ? economy.engagementWeight : 0;
   // Vote deck decisions per battle (votes made in the deck vs skips), for the skip signal.
   const sWeight = arm === "engine" ? economy.skipWeight : 0;
-  // Opener: only for someone who hasn't voted or skipped anything yet (engine arm only).
-  const wantOpener = arm === "engine" && economy.openerOn > 0 && !(await hasDecided(viewer));
-  const wantRates = !!sWeight || wantOpener || economy.skipRescueAfter > 0;
-  const decisions = wantRates ? await deckDecisions(rows.map((r) => r.b.id)) : new Map<string, { votes: number; skips: number }>();
+  // Someone who hasn't voted or skipped anything yet gets the first cards (Shimon, Dec 2 2026), or the older single
+  // opener when first cards are off (engine arm only).
+  const undecided = arm === "engine" && (economy.firstCardsOn > 0 || economy.openerOn > 0) && !(await hasDecided(viewer));
+  const wantFirst = undecided && economy.firstCardsOn > 0;
+  const wantOpener = undecided && !wantFirst && economy.openerOn > 0;
+  // First-timer vote rates: for the first cards, the "gets votes" lane of a new visitor's deck, and the homepage hero.
+  const wantFirstRates = wantFirst || !!opts.hero;
+  const wantRates = !!sWeight || wantOpener || wantFirstRates || economy.skipRescueAfter > 0;
+  const [decisions, firstStats] = await Promise.all([
+    wantRates ? deckDecisions(rows.map((r) => r.b.id)) : new Map<string, { votes: number; skips: number }>(),
+    wantFirstRates ? firstCardStats() : null,
+  ]);
   const avgPick = averagePickRate([...decisions.values()]);
+  const deckBase = firstStats ? baseRate(firstStats.deck.values(), 0.3) : 0;
+  const heroBase = firstStats ? baseRate(firstStats.hero.values(), 0.15) : 0;
+  const k = economy.firstCardsMinSeen;
+  const rateOf = (id: string) => {
+    if (!firstStats) return { deck: 0, hero: 0 };
+    const d = decisions.get(id);
+    const deck = deckFirstRate(firstStats.deck.get(id), { base: deckBase, general: pickRate(d?.votes ?? 0, d?.skips ?? 0, avgPick), avgGeneral: avgPick, k });
+    return { deck, hero: heroFirstRate(firstStats.hero.get(id), { base: heroBase, deckRate: deck, deckBase, k }) };
+  };
   const [loops, mind, hot, missing] = await Promise.all([
     openLoopCountsFor([...new Set(rows.map((r) => r.b.authorId))], economy),
     activeMindTopic(viewer),
@@ -167,12 +186,33 @@ export async function getDeck(
       * genericFactor(isGenericPhoto({ title: r.b.title, context: r.b.context, photos: Number(r.photos) || 0 }), economy.genericPhotoPenalty);
     const featured = !!r.b.tags?.featured;
     const human = isHumanBattle({ id: r.b.id, authorHasEmail: !!r.authorHasEmail, pickbot: r.b.tags?.pickbot, guest: !!r.authorIsGuest });
-    return { row: r, score, categoryId: r.b.categoryId, authorId: r.b.authorId, featured, human, fill: fill > 1, pf, openLoops: loops.get(r.b.authorId) ?? 0 };
+    const rates = rateOf(r.b.id);
+    return { row: r, score, categoryId: r.b.categoryId, authorId: r.b.authorId, featured, human, fill: fill > 1, pf, openLoops: loops.get(r.b.authorId) ?? 0, firstRate: rates.deck, heroRate: rates.hero };
   });
-  // Featured battles (battle.tags.featured) go first for everyone who hasn't voted on them yet; then every battle a
-  // real person posted, above all seed content (Alex + Shimon, Nov 26 2026). Same for the holdout.
+  // Featured battles (battle.tags.featured) go first for everyone who hasn't voted on them yet.
   scored.sort((a, b) => b.score - a.score);
-  const picked = tieredPick(scored, limit);
+  // Holdout: the old order (featured → real people's → seeds). Engine (Shimon, Dec 2 2026): featured → first cards (new
+  // visitors only) → real people's battles mixed with the battles most likely to get a vote (`realShare` real).
+  const firstIds = new Set<string>();
+  let picked: typeof scored;
+  if (arm === "holdout") picked = tieredPick(scored, limit);
+  else {
+    const featuredList = scored.filter((x) => x.featured);
+    const first = wantFirst
+      ? pickFirst(scored.filter((x) => !x.featured), (x) => x.firstRate, (x) => x.row.b.id, seed, economy.firstCardsPool, economy.firstCardsShow)
+      : [];
+    for (const x of first) firstIds.add(x.row.b.id);
+    const rest = scored.filter((x) => !x.featured && !firstIds.has(x.row.b.id));
+    const real = diversify(rest.filter((x) => x.human), limit);
+    const others = rest.filter((x) => !x.human);
+    // The "gets votes" lane: for someone new, by first-timer vote rate; for everyone else, seeds that fill a missing
+    // taste trait first, then by score (which already carries the vote-vs-skip signal).
+    const likely = wantFirst
+      ? diversify([...others].sort((a, b) => b.firstRate - a.firstRate), limit)
+      : [...diversify(others.filter((x) => x.fill), limit), ...diversify(others.filter((x) => !x.fill), limit)].slice(0, limit);
+    picked = [...featuredList, ...first].slice(0, limit);
+    picked.push(...mixLanes(real, likely, economy.realShare, seed, limit - picked.length));
+  }
   if (wantOpener) {
     const best = pickOpener(
       scored.filter((x) => !x.featured).map((x) => ({ x, ...(decisions.get(x.row.b.id) ?? { votes: 0, skips: 0 }) })),
@@ -196,6 +236,8 @@ export async function getDeck(
     ...(picked[i].row.b.tags?.featured ? { featured: true } : {}),
     ...(picked[i].human ? { human: true } : {}),
     ...(openerId === picked[i].row.b.id ? { opener: true } : {}),
+    ...(firstIds.has(picked[i].row.b.id) ? { firstPick: true } : {}),
+    ...(wantFirstRates ? { firstRate: Math.round(picked[i].firstRate * 1000) / 1000, heroRate: Math.round(picked[i].heroRate * 1000) / 1000 } : {}),
     ...(wantRates ? { pickRate: Math.round(pickRate(decisions.get(picked[i].row.b.id)?.votes ?? 0, decisions.get(picked[i].row.b.id)?.skips ?? 0, avgPick) * 1000) / 1000 } : {}),
     ...(opts.debug ? { debug: { priorityFactor: picked[i].pf, openLoops: picked[i].openLoops } } : {}),
   })) as FeedItem[];

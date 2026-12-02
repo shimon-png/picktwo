@@ -15,6 +15,7 @@ import { winbackStats } from "@/server/services/winback";
 import { topicsTestResults } from "@/server/services/topics-test";
 import { postGateResults } from "@/server/services/post-gate";
 import { gateEmailResults } from "@/server/services/gate-email";
+import { firstCardsTest } from "@/server/services/first-cards";
 import { GATE_EMAIL_ARMS, GATE_EMAIL_CONTROL, armLabel, type GateEmailArmStats } from "@/server/services/gate-email-rules";
 import { TOPICS_ARM_LABELS } from "@/server/services/topics-test-rules";
 import { testBadge, type TestArm, type TestBadge } from "@/server/services/brain-top-rules";
@@ -39,7 +40,7 @@ export type TestSummary = {
 };
 
 export async function loadTests(view: BrainView, days: number) {
-  const [gt, ab, pb, pk, wb, tp, pg, ge] = await Promise.all([
+  const [gt, ab, pb, pk, wb, tp, pg, ge, fc] = await Promise.all([
     gateTestResults(days),
     aboutStats(view, days),
     profileBarStats(view, days),
@@ -48,8 +49,9 @@ export async function loadTests(view: BrainView, days: number) {
     topicsTestResults(),
     postGateResults(),
     gateEmailResults(),
+    firstCardsTest(view),
   ]);
-  return { gt, ab, pb, pk, wb, tp, pg, ge, summaries: summarize({ gt, ab, pb, pk, wb, tp, pg, ge }) };
+  return { gt, ab, pb, pk, wb, tp, pg, ge, fc, summaries: summarize({ gt, ab, pb, pk, wb, tp, pg, ge, fc }) };
 }
 
 type Loaded = {
@@ -61,6 +63,7 @@ type Loaded = {
   tp: Awaited<ReturnType<typeof topicsTestResults>>;
   pg: Awaited<ReturnType<typeof postGateResults>>;
   ge: Awaited<ReturnType<typeof gateEmailResults>>;
+  fc: Awaited<ReturnType<typeof firstCardsTest>>;
 };
 
 const per = (a: { visitors: number; votes: number }) => (a.visitors ? a.votes / a.visitors : null);
@@ -68,8 +71,28 @@ const lift = (base: number | null, test: number | null) => (base == null || test
 const pct1 = (v: number) => `${(100 * v).toFixed(1)}%`;
 const two = (v: number) => v.toFixed(2);
 
-function summarize({ gt, ab, pb, pk, wb, tp, pg, ge }: Loaded): TestSummary[] {
+function summarize({ gt, ab, pb, pk, wb, tp, pg, ge, fc }: Loaded): TestSummary[] {
   const out: TestSummary[] = [];
+  // First cards (Shimon, Dec 2 2026): engine vs the engagement holdout, new guest browsers since firstCardsFrom.
+  const share = (g: { visitors: number; voted: number }) => (g.visitors ? g.voted / g.visitors : null);
+  const fArms: TestArm[] = [
+    { label: `Old order (${fc.holdoutPct}%)`, people: fc.holdout.visitors, value: share(fc.holdout) },
+    { label: "First cards + mix", people: fc.engine.visitors, value: share(fc.engine) },
+  ];
+  out.push({
+    id: "first-cards",
+    name: "First cards",
+    about:
+      "Most new visitors leave without voting once. Now the first 3 battles a brand-new visitor sees (in the Vote deck and in the homepage carousel) are picked at random from the 5 battles new visitors vote on most. After that, real people\u2019s battles are mixed with battles that get votes (about 2 real for every 1), instead of every real battle first. The engagement holdout keeps the old order. Our bet: more new visitors cast their first vote, and votes per visitor go up.",
+    who: `New signed-out browsers since ${fc.startedAt ? fc.startedAt.slice(0, 16).replace("T", " ") + " UTC" : "start"}; ${fc.holdoutPct}% keep the old order`,
+    metric: "voted at least once",
+    fmt: pct1,
+    arms: fArms,
+    lift: lift(fArms[0].value, fArms[1].value),
+    p: fc.p,
+    badge: testBadge({ on: fc.on, arms: fArms, p: fc.p }),
+    live: fc.on,
+  });
   out.push(gateEmailSummary(ge));
   out.push(postGateSummary(pg));
   // Topics test (50/50 on new browsers, deck_topics_v1). Decided on sign-up rate (Alex's hypothesis); votes per

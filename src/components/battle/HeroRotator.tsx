@@ -5,6 +5,7 @@ import Link from "next/link";
 import { cn } from "@/lib/utils";
 import { HeroBattle } from "./HeroBattle";
 import { SignupGate } from "@/components/auth/SignupGate";
+import { cardKind, logEvent } from "@/lib/events";
 
 const DWELL_MS = 4000; // time on each battle before it auto-skips
 const AFTER_VOTE_MS = 2600; // time to read the result after voting
@@ -55,6 +56,13 @@ export function HeroRotator({
     }, voted ? AFTER_VOTE_MS : DWELL_MS);
     return () => clearTimeout(t);
   }, [many, done, gate, leaving, paused, voted, idx, next]);
+
+  // Data brain: each hero battle a visitor saw, for the homepage first-timer vote rate (services/first-cards.ts).
+  useEffect(() => {
+    if (!b) return;
+    logEvent("hero_shown", { battleId: b.id, pos: idx + 1, kind: cardKind(b.imageA, b.imageB), featured: !!(b as { featured?: boolean }).featured });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [b?.id]);
 
   // Touch has no "leave": pause on touch, resume a few seconds later.
   function touchPause() {

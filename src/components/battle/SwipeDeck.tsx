@@ -242,6 +242,7 @@ export function SwipeDeck({
       surface: "deck",
       arm: card.arm ?? null,
       opener: !!card.opener,
+      first: !!card.firstPick,
       rescue: rescued.current === card.id,
       topic: card.topic ?? null,
       ...(topics ? { deckTopic: topicRef.current } : {}),

@@ -1,5 +1,8 @@
 import { getBrainStats } from "@/server/services/brain";
 import { skipStats } from "@/server/services/skip-stats";
+import { firstCardsTable } from "@/server/services/first-cards";
+import { baseRate, smoothRate } from "@/server/services/first-cards-rules";
+import { getEconomy } from "@/server/services/config";
 import { themeEngagementData } from "@/server/services/brain-themes";
 import { themeEngagement, themeHighlights } from "@/server/services/theme-engagement-rules";
 import { themeLabel } from "@/lib/theme-guess";
@@ -10,11 +13,21 @@ import { Num, POS_RANGE, Rows, Section, ShowMore, battleLink, makeListHref, nyTi
 /** What works in the Vote deck: engagement score, themes (with stakes and card type), skips, where bouncers left. */
 export async function DeckTab({ days, view }: TabProps) {
   const listHref = makeListHref(days, view);
-  const [s, sk, te] = await Promise.all([
+  const [s, sk, te, fct, economy] = await Promise.all([
     getBrainStats(days, view),
     skipStats(view, days),
     loadThemes(days, view),
+    firstCardsTable(),
+    getEconomy(),
   ]);
+  // First cards (Shimon, Dec 2 2026): new visitors' vote rate per battle, smoothed like the deck does (without the
+  // general-vote-rate fallback, so this is the battle's own record).
+  const fDeckBase = baseRate(fct.map((b) => b.deck), 0.3);
+  const fHeroBase = baseRate(fct.map((b) => b.hero), 0.15);
+  const fk = economy.firstCardsMinSeen;
+  const firstRows = fct
+    .map((b) => ({ ...b, dr: smoothRate(b.deck, fDeckBase, fk), hr: smoothRate(b.hero, fHeroBase, fk) }))
+    .sort((a, b) => b.dr - a.dr);
   const themeHeadlines = themeHighlights(te, themeLabel);
   const viewedTotal = s.byKind.reduce((a, k) => a + k.seen, 0);
   const viewedVoted = s.byKind.reduce((a, k) => a + k.voted, 0);
@@ -24,6 +37,19 @@ export async function DeckTab({ days, view }: TabProps) {
   const bottomEngaging = s.bottomEngaging;
   return (
     <>
+      <Section
+        title="What new visitors vote on (first cards)"
+        note={`New visitors = a signed-out browser in its first 24 hours, last 14 days. Deck: saw it as one of their first 3 Vote deck cards; homepage: saw it in the hero carousel. Voted = voted on it there. Rate is smoothed toward the average (${pctOf(fDeckBase)} deck, ${pctOf(fHeroBase)} homepage) until ${fk} views. Someone new gets ${economy.firstCardsShow} of the top ${economy.firstCardsPool} open battles at random (the live ranking also uses each battle's overall vote-vs-skip rate). Updates every 10 minutes.`}
+      >
+        <Rows
+          head={["Battle", "Deck seen", "Deck voted", "Deck rate", "Home seen", "Home voted", "Home rate"]}
+          rows={firstRows.slice(0, 15).map((b) => [
+            <span key="t">{battleLink(b.slug, b.title)}{b.status !== "OPEN" ? <span className="text-xs text-zinc-500"> · {b.status.toLowerCase()}</span> : null}</span>,
+            b.deck.seen, b.deck.voted, pctOf(b.dr), b.hero.seen, b.hero.voted, pctOf(b.hr),
+          ])}
+        />
+      </Section>
+
       <Section
         title="Engagement score (Shimon)"
         note="Share of a battle's real voters who came back 1–3 days later (next day counts most). All-time score from real votes only (seed votes never count), so seed battles can rank too. Updates live when a voter returns, plus a full recount daily. Needs 3+ voters with a day to come back."

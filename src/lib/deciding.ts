@@ -6,6 +6,8 @@
  *   (3 real, 1 seed, …) for as long as real ones last. A returning visitor's voted battles are already gone from the feed,
  *   so they get the same mix of what's left.
  */
+import { mixLanes, pickFirst } from "@/server/services/first-cards-rules";
+
 export const DECIDING_MAX = 8;
 export const HERO_REAL_PER_SEED = 3; // 75% / 25%
 
@@ -51,4 +53,25 @@ export function heroOrder<T extends Item>(feed: T[], ownIds: Set<string>, shuffl
     if (s < seeds.length) out.push(seeds[s++]);
   }
   return out;
+}
+
+/**
+ * Hero carousel, engine group (Shimon, Dec 2 2026; replaces `heroOrder` outside the engagement holdout). The first
+ * `show` cards are picked at random (stable per `seed`) from the `pool` battles new visitors on the homepage vote on
+ * most (`heroRate`, services/first-cards-rules.ts); after that each slot is a real person's battle (newest first) with
+ * chance `realShare`, else the next battle new visitors are most likely to vote on.
+ */
+export function heroFirstOrder<T extends Item & { heroRate?: number }>(
+  feed: T[],
+  ownIds: Set<string>,
+  o: { seed: string; pool: number; show: number; realShare: number },
+): T[] {
+  const list = feed.filter((b) => !ownIds.has(b.id));
+  const rate = (b: T) => b.heroRate ?? 0;
+  const first = pickFirst(list, rate, (b) => b.id, o.seed, o.pool, o.show);
+  const taken = new Set(first.map((b) => b.id));
+  const rest = list.filter((b) => !taken.has(b.id));
+  const real = newestFirst(rest.filter((b) => b.human));
+  const likely = rest.filter((b) => !b.human).sort((a, b) => rate(b) - rate(a));
+  return [...first, ...mixLanes(real, likely, o.realShare, `hero:${o.seed}`)];
 }

@@ -23,7 +23,8 @@ import { Avatar } from "@/components/ui/Avatar";
 import { track } from "@/server/analytics";
 import { kidAgeLabel } from "@/lib/constants";
 import { cn, pct, timeLeft } from "@/lib/utils";
-import { heroOrder, pickDeciding } from "@/lib/deciding";
+import { heroFirstOrder, heroOrder, pickDeciding } from "@/lib/deciding";
+import { shuffleSeed } from "@/server/services/ranking";
 
 export const dynamic = "force-dynamic";
 
@@ -39,7 +40,7 @@ export default async function HomePage() {
   track("landing_viewed", {}, { deviceId: viewer.deviceId });
   const weekAgo = new Date(Date.now() - 7 * 86400_000);
   const [feed, stories, [{ weekVotes }], economy, guestLeft, softGate, arm, own] = await Promise.all([
-    getFeed({ user: null, deviceId: viewer.deviceId }, { limit: 200 }),
+    getFeed({ user: null, deviceId: viewer.deviceId }, { limit: 200, hero: true }),
     battleCards(and(eq(battles.visibility, "PUBLIC"), eq(battles.status, "CLOSED"), isNotNull(outcomes.id)), 20),
     db.select({ weekVotes: sql<number>`count(*)::int` }).from(votes).where(gte(votes.createdAt, weekAgo)),
     getEconomy(),
@@ -71,7 +72,23 @@ export default async function HomePage() {
   // the free votes. A featured battle (battle.tags.featured) is always the first hero card, and isn't in "Deciding now".
   const featured = feed.filter((b) => b.featured);
   const deciding = pickDeciding(own, feed.filter((b) => !b.featured));
-  const heroBattles = [...featured, ...heroOrder(feed.filter((b) => !b.featured), new Set(own.map((b) => b.id)), shuffle)];
+  // Engine group (Shimon, Dec 2 2026): the hero opens with 3 of the 5 battles new visitors vote on most here, then
+  // mixes real people's battles with the ones that get votes (lib/deciding.ts heroFirstOrder). The engagement holdout
+  // keeps the 3 real : 1 seed order above.
+  const ownIds = new Set(own.map((b) => b.id));
+  const notFeatured = feed.filter((b) => !b.featured);
+  const heroEngine = economy.firstCardsOn > 0 && feed[0]?.arm !== "holdout";
+  const heroBattles = [
+    ...featured,
+    ...(heroEngine
+      ? heroFirstOrder(notFeatured, ownIds, {
+          seed: shuffleSeed(viewer.deviceId ?? crypto.randomUUID(), new Date()),
+          pool: economy.firstCardsPool,
+          show: economy.firstCardsShow,
+          realShare: economy.realShare,
+        })
+      : heroOrder(notFeatured, ownIds, shuffle)),
+  ];
 
   return (
     <div className="-mx-4 -mt-2 overflow-x-clip">
