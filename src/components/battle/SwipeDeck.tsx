@@ -29,7 +29,7 @@ import { wink } from "@/components/layout/Logo";
 import { RollCard } from "./RollCard";
 import { isRollMilestone, ROLL_KEY } from "@/lib/streak";
 import { PhotoFlag } from "./PhotoFlag";
-import { ResultBars } from "./ResultBars";
+import { ResultFill, ResultTiles } from "./ResultFill";
 import { rescueIndex } from "@/server/services/ranking";
 import { cardKind, contentHash, currentSessionId, logEvent } from "@/lib/events";
 import { MIX, TOPIC_COOKIE, pickerDue, streakTopic, topicGate, topicLabel, type DeckTopic, type TopicId } from "@/lib/topics";
@@ -68,13 +68,14 @@ type VoteRes = { postGate?: boolean; results: { a: number; b: number; total: num
 
 /**
  * Two ways to pick (Alex, Nov 21 2026): tap the photo you want, or swipe away the one you don't.
- * Either way the chosen photo grows to fill the card and shows result bars (Everyone, plus
- * Experts once expert votes exist), holds for RESULT_MS, then the next battle comes up by itself.
+ * Either way both answers stay side by side and fill up to their share with a big %, the pick gets a
+ * "Your vote" dot (ResultFill), people like you + Experts show as tiles underneath (Alex, Dec 2 2026),
+ * it holds for RESULT_MS, then the next battle comes up by itself.
  */
 const AWAY_FRAC = 0.28; // drag past this share of the card width to swipe a photo away…
 const FLING_PX_MS = 0.55; // …or flick faster than this
 const THROW_MS = 340;
-const RESULT_MS = 1500; // how long the picked photo and its scores show before the next battle
+const RESULT_MS = 2000; // how long both answers and their scores show before the next battle (Alex, Dec 2: 2s)
 const FLY_MS = 280;
 
 /** Short buzz where the browser supports it (Android Chrome; iOS Safari has no web vibration). */
@@ -466,7 +467,7 @@ export function SwipeDeck({
     document.addEventListener("mouseout", onLeave);
   }
 
-  // Every pick (tap, swipe-away, ← / →): the pick fills the card, its scores show for
+  // Every pick (tap, swipe-away, ← / →): both answers fill to their share, the scores show for
   // RESULT_MS, then the next battle.
   async function pick(side: Side, method: PickMethod, dir: -1 | 1 = side === "A" ? -1 : 1) {
     if (!card || voted || fly || roll || about || taste || promo || mind || askingNow || picker || streak || switching) return;
@@ -477,6 +478,8 @@ export function SwipeDeck({
       setThrown(null);
       return;
     }
+    // Swipe-away: once the loser has flown off it comes back to its half, so both answers show their share.
+    if (method === "swipe") setTimeout(() => setThrown(null), Math.max(0, THROW_MS - (Date.now() - started)));
     const n = ++rollCount.current;
     try {
       sessionStorage.setItem(ROLL_KEY, String(n));
@@ -716,6 +719,8 @@ export function SwipeDeck({
   const armed = !!grab && Math.abs(grab.dx) > (cardRef.current?.offsetWidth ?? 360) * AWAY_FRAC;
   // The photo that fills the card: the tapped pick, or the one left after a swipe-away.
   const winner: Side | null = thrown ? other(thrown.side) : voted;
+  // Results (Alex, Dec 2 2026): both answers stay side by side and fill up to their share.
+  const showing = !!voted && !!result && !thrown;
   const EASE = "cubic-bezier(.2,1,.3,1)";
   const MOVE = `left 380ms ${EASE}, width 380ms ${EASE}, transform 320ms cubic-bezier(.2,1.4,.4,1), opacity 240ms ease, box-shadow 240ms ease`;
 
@@ -731,16 +736,9 @@ export function SwipeDeck({
         boxShadow: "0 30px 60px rgba(0,0,0,.28)",
       };
     }
-    if (winner === s)
-      return {
-        left: 0,
-        width: "100%",
-        zIndex: 10,
-        boxShadow: s === "A" ? "var(--shadow-glow-a)" : "var(--shadow-glow-b)",
-        transition: MOVE,
-      };
-    // The one not picked (after a tap) steps back out of the way.
-    if (winner) return { ...half, transform: "scale(0.9)", opacity: 0, pointerEvents: "none", transition: MOVE };
+    // Results: both halves stay; the pick glows in its side colour.
+    if (winner === s) return { ...half, zIndex: 10, boxShadow: s === "A" ? "var(--shadow-glow-a)" : "var(--shadow-glow-b)", transition: MOVE };
+    if (winner) return thrown ? { ...half, transition: "none" } : { ...half, transition: "opacity 240ms ease" };
     if (grab?.side === s)
       return {
         ...half,
@@ -937,19 +935,12 @@ export function SwipeDeck({
                   ring={winner === s}
                   hot={!!grab && grab.side !== s && armed}
                   big
+                  compact={showing && !!(s === "A" ? card.imageA : card.imageB)}
                   className="absolute inset-0"
-                >
-                  {winner === s && result && (
-                    <ResultBars
-                      side={s}
-                      everyone={result}
-                      experts={card.expert}
-                      likeYou={likeYou}
-                      onUnlock={(q) => setAbout({ id: q })}
-                      onPhoto={!!(s === "A" ? card.imageA : card.imageB)}
-                    />
-                  )}
-                </OptionFace>
+                />
+                {showing && result && (
+                  <ResultFill side={s} label={s === "A" ? card.labelA : card.labelB} photo={!!(s === "A" ? card.imageA : card.imageB)} score={result} mine={voted === s} />
+                )}
                 {grab?.side === s && (
                   <span
                     aria-hidden
@@ -980,9 +971,7 @@ export function SwipeDeck({
           </div>
 
           {winner ? (
-            <p className="mt-3 text-center font-display text-[26px] leading-tight" aria-live="polite">
-              {winner === "A" ? card.labelA : card.labelB}
-            </p>
+            result && <ResultTiles side={winner} everyone={result} experts={card.expert} likeYou={likeYou} onUnlock={(q) => setAbout({ id: q })} />
           ) : (
             <div className="mt-3 flex items-center justify-between text-xs text-zinc-500">
               <span>Tap your pick, or swipe the other one away</span>
