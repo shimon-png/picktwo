@@ -103,3 +103,14 @@ describe("network blips (Dec 2 2026)", () => {
     expect(isNotOurBug("Cannot read properties of undefined (reading 'x')", "at /_next/static/chunks/app.js:1:2")).toBe(false);
   });
 });
+
+describe("Dec 2 afternoon", () => {
+  it("keeps route words in /api/me paths, still collapses ids", () => {
+    expect(cleanMessage("Slow request (over 8s): GET /api/me/paused-notices")).toBe("Slow request (over 8s): GET /api/me/paused-notices");
+    expect(cleanMessage("Network error: GET /api/battles/ijFLNZnv")).toBe("Network error: GET /api/battles/[id]");
+    expect(cleanMessage("Network error: GET /api/u/ann_lee")).toBe("Network error: GET /api/u/[id]");
+  });
+  it("treats Microsoft link scanners as not our bug", () => {
+    expect(isNotOurBug("Object Not Found Matching Id:1, MethodName:update, ParamCount:4")).toBe(true);
+  });
+});

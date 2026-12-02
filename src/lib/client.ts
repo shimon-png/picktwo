@@ -4,9 +4,14 @@ import { NETWORK_MESSAGE, isRetryable } from "@/lib/error-rules";
 
 // The page is being left (navigation, tab closed, app swiped away): requests cut off now aren't errors.
 let leaving = false;
+// Last time the page went to the background: a request that spans it isn't "slow", the phone just paused us.
+let hiddenAt = 0;
 if (typeof window !== "undefined") {
   window.addEventListener("pagehide", () => (leaving = true));
   window.addEventListener("pageshow", () => (leaving = false));
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") hiddenAt = Date.now();
+  });
 }
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
@@ -47,7 +52,9 @@ export async function api<T = unknown>(path: string, opts: { method?: string; bo
   }
   const ms = Date.now() - started;
   // Slow = someone waited. Admin tools, Pickbot (AI) and the prefetched "people like you" questions run in the background.
-  if (ms > 8000 && !/^\/api\/(admin|pickbot|asking)\b/.test(path)) reportError("fetch", `Slow request (over 8s): ${method} ${apiRoute(path)}`, { code: "SLOW", meta: { ms } });
+  // Background checks (paused notices) aren't waited on either (Dec 2 2026).
+  const paused = leaving || hiddenAt >= started || (typeof document !== "undefined" && document.visibilityState === "hidden");
+  if (ms > 8000 && !paused && !/^\/api\/(admin|pickbot|asking|me\/paused-notices)\b/.test(path)) reportError("fetch", `Slow request (over 8s): ${method} ${apiRoute(path)}`, { code: "SLOW", meta: { ms } });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new ApiError(data?.error?.code ?? "ERROR", data?.error?.message ?? "Something went wrong", res.status);
   return data as T;
