@@ -2,7 +2,7 @@ import Link from "next/link";
 import { ARM_LABELS } from "@/server/services/gate-test-rules";
 import { TOPICS_ARM_LABELS } from "@/server/services/topics-test-rules";
 import { Rows, gateRow, nyTime, pct, pctN, perVisitor, verdict, barVerdict, type TabProps } from "../ui";
-import { GateEmailDetails, PostGateDetails, TestCard, loadTests } from "../tests";
+import { GateEmailDetails, GateEmailTradeoff, PostGateDetails, TestCard, loadTests } from "../tests";
 
 /** Every test on the same card, live ones first; the old per-test tables sit behind "Show details". */
 export async function ExperimentsTab({ days, view }: TabProps) {
@@ -193,7 +193,7 @@ export async function ExperimentsTab({ days, view }: TabProps) {
         &quot;… ahead&quot; (p &lt; 0.05), No difference, Off. Judge tests over 4+ days so daily noise evens out.
       </p>
       {order.map((x) => (
-        <TestCard key={x.id} t={x}>
+        <TestCard key={x.id} t={x} body={x.id === "gate-email" ? <GateEmailTradeoff ge={ge} /> : undefined}>
           {details[x.id]}
         </TestCard>
       ))}
