@@ -146,6 +146,12 @@ export async function gateEmailResults() {
       SELECT d.id, 'baseline', d.created_at FROM device d
       WHERE ${start ? sql`true` : sql`false`} AND d.created_at >= ${baseFromIso} AND d.created_at < ${startIso}
         AND d.id NOT LIKE 'seedvote_%' AND (d.user_id IS NULL OR ${notAdmin(sql.raw("d.user_id"))})
+        -- Same people the test can reach (Alex, Dec 2): groups are assigned on opening the Vote page or the quick post
+        -- form, or on a first vote, so the baseline counts only browsers that did one of those (not bounces or bots).
+        AND (EXISTS (SELECT 1 FROM vote bv WHERE bv.device_id = d.id)
+          OR EXISTS (SELECT 1 FROM analytics_event be WHERE be.device_id = d.id AND be.name = 'page_view'
+            AND COALESCE((be.props->>'bot')::boolean, false) = false
+            AND (be.props->>'path' LIKE '/vote%' OR be.props->>'path' LIKE '/post/quick%')))
     ),
     p AS (
       SELECT x.unit_id, x.arm, x.created_at,

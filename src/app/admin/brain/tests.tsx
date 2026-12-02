@@ -527,7 +527,7 @@ export function GateEmailTradeoff({ ge }: { ge: Loaded["ge"] }) {
         <table className="w-full text-sm">
           <thead>
             <tr className="text-left text-xs text-zinc-500">
-              {["Group", "People", "Votes / person", "Battles / 100 people", "Signed up", ""].map((h) => (
+              {["Group", "People", "Votes / person (avg)", "Median votes", "Voted past the wall", "Battles / 100 people", "Signed up", ""].map((h) => (
                 <th key={h} className="py-1 pr-3 font-normal">
                   {h}
                 </th>
@@ -546,6 +546,8 @@ export function GateEmailTradeoff({ ge }: { ge: Loaded["ge"] }) {
                   {r.votesPer == null ? "\u2014" : r.votesPer.toFixed(1)}
                   {delta(r.vsControl.votes)}
                 </td>
+                <td className="py-1.5 pr-3 tabular-nums">{r.votesMedian == null ? "\u2014" : r.votesMedian.toFixed(r.votesMedian % 1 ? 1 : 0)}</td>
+                <td className="py-1.5 pr-3 tabular-nums">{pctTxt(r.pastWall)}</td>
                 <td className="whitespace-nowrap py-1.5 pr-3 tabular-nums">
                   {r.battlesPer100 == null ? "\u2014" : r.battlesPer100.toFixed(1)}
                   {delta(r.vsControl.battles)}
@@ -595,7 +597,7 @@ export function GateEmailTradeoff({ ge }: { ge: Loaded["ge"] }) {
         })}
       </svg>
       <p className="text-xs text-zinc-500">
-        Each group: votes per person, battles posted per 100 people and the share who signed up, with the change against the control group (wall after 2 · email optional). In the chart, further right = more votes, higher = more battles, bigger dot = more sign-ups; blue = email optional, pink = email required; the number is how many votes before the wall. A green ring / &ldquo;Best trade-off&rdquo; = no other group beats it on votes, battles and sign-ups all at once. With few people per group these move a lot; p-values are under Show details.
+        Each group: votes per person (average, and the median = the middle person, which one heavy voter can&rsquo;t swing), the share who voted past their wall (the day before: past 2), battles posted per 100 people and the share who signed up, with the change against the control group (wall after 2 · email optional). In the chart, further right = more votes, higher = more battles, bigger dot = more sign-ups; blue = email optional, pink = email required; the number is how many votes before the wall. A green ring / &ldquo;Best trade-off&rdquo; = no other group beats it on votes, battles and sign-ups all at once. With few people per group these move a lot; p-values are under Show details. The day before counts only browsers that opened the Vote page or the quick post form, or voted, the same way people join a group.
       </p>
     </div>
   );
