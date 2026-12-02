@@ -46,6 +46,8 @@ import type { BattleTarget } from "../services/targeting";
 export type KidAge = "AGE_0_2" | "AGE_3_4" | "AGE_5_8" | "AGE_9_12" | "AGE_13_17";
 import type { BrainTags } from "@/lib/brain-tags";
 export type BattleTags = {
+  /** An admin unpaused it: the hourly word-filter sweep leaves it alone (services/low-content.ts). */
+  wordsOk?: boolean;
   kidAge?: KidAge[];
   recipient?: string;
   budget?: string;

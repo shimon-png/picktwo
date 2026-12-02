@@ -12,6 +12,7 @@ import { AppError } from "../errors";
 import { track } from "../analytics";
 import { deliver } from "./mailer";
 import { notify } from "./notifications";
+import { isAbusive } from "../moderation";
 
 export const LOW_CONTENT_PAGE = 50;
 
@@ -29,6 +30,8 @@ export type LowContentRow = {
   poster: string | null;
   hasEmail: boolean;
   seed: boolean;
+  /** The word filter flags its text (slurs, swearing, disguised spellings). */
+  flagged: boolean;
 };
 
 /** New battles, newest first. `seeds` = include auto-seeded / seed content (off by default: real posts only). */
@@ -75,6 +78,7 @@ export async function lowContentList(opts: { page: number; seeds: boolean }): Pr
     poster: r.handle,
     hasEmail: !!r.has_email,
     seed: !!r.seed,
+    flagged: [r.title, r.context, r.a, r.b].some((t) => isAbusive(t)),
   }));
   return { rows: all.slice(0, LOW_CONTENT_PAGE * page), more: all.length > LOW_CONTENT_PAGE * page };
 }
@@ -103,12 +107,43 @@ export async function pauseBattle(id: string, admin: User): Promise<{ status: "P
 export async function unpauseBattle(id: string, admin: User) {
   const [b] = await db
     .update(battles)
-    .set({ status: "OPEN", updatedAt: new Date() })
+    // wordsOk: an admin looked at it, so the hourly word-filter sweep (pauseFlaggedBattles) won't pause it again.
+    .set({ status: "OPEN", updatedAt: new Date(), tags: sql`coalesce(${battles.tags}, '{}'::jsonb) || '{"wordsOk": true}'::jsonb` })
     .where(and(eq(battles.id, id), eq(battles.status, "PAUSED")))
     .returning({ id: battles.id });
   if (!b) throw new AppError("CONFLICT", "This battle isn't paused");
   track("battle_unpaused", { battleId: b.id }, { userId: admin.id });
   return { status: "OPEN" as const };
+}
+
+/**
+ * Word filter sweep (Dec 2 2026, Alex): pauses every live or finished public battle whose question, story or answers
+ * the word filter now flags, so slurs written in disguise before the filter learned them ("/\/igger") come down.
+ * Runs hourly (cron) and is idempotent. The poster isn't told: the "not enough content" notice would be the wrong
+ * reason, and a relaunch goes through the filter anyway. An admin's Unpause marks the battle `tags.wordsOk` so the
+ * sweep leaves a false alarm alone after that. Logged as `battle_paused` with `reason: "words"`.
+ */
+export async function pauseFlaggedBattles(): Promise<{ checked: number; paused: string[] }> {
+  const rows = await db.execute<{ id: string; title: string; context: string | null; a: string | null; b: string | null; da: string | null; db: string | null }>(sql`
+    SELECT b.id, b.title, b.context, oa.label AS a, ob.label AS b, oa.description AS da, ob.description AS db
+    FROM battle b
+    LEFT JOIN "option" oa ON oa.battle_id = b.id AND oa.side = 'A'
+    LEFT JOIN "option" ob ON ob.battle_id = b.id AND ob.side = 'B'
+    WHERE b.status IN ('OPEN', 'CLOSED') AND (b.tags->>'wordsOk') IS NULL`);
+  const all = [...rows];
+  const ids = all.filter((r) => [r.title, r.context, r.a, r.b, r.da, r.db].some((t) => isAbusive(t))).map((r) => r.id);
+  const paused: string[] = [];
+  for (const id of ids) {
+    const [b] = await db
+      .update(battles)
+      .set({ status: "PAUSED", updatedAt: new Date() })
+      .where(and(eq(battles.id, id), sql`${battles.status} IN ('OPEN', 'CLOSED')`))
+      .returning({ id: battles.id });
+    if (!b) continue;
+    paused.push(b.id);
+    track("battle_paused", { battleId: b.id, told: "none", reason: "words" }, {});
+  }
+  return { checked: all.length, paused };
 }
 
 export type PausedNotice = { id: string; slug: string; title: string };

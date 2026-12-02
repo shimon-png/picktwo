@@ -1,13 +1,10 @@
 import { AppError } from "./errors";
 import { decideImage, type ImageDecision } from "./services/safety";
-import { RegExpMatcher, englishDataset, englishRecommendedTransformers } from "obscenity";
+import { isAbusiveText } from "@/lib/text-filter";
 
-const matcher = new RegExpMatcher({ ...englishDataset.build(), ...englishRecommendedTransformers });
-
-/** Returns true if text contains abusive language that should be blocked. */
+/** Returns true if text contains abusive language that should be blocked, including disguised slurs ("/\/igger"). */
 export function isAbusive(text: string | undefined | null): boolean {
-  if (!text) return false;
-  return matcher.hasMatch(text);
+  return isAbusiveText(text);
 }
 
 export function assertCleanText(...texts: (string | undefined | null)[]) {

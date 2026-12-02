@@ -41,6 +41,7 @@ export default async function LowContentPage({ searchParams }: { searchParams: P
                   {fmt(r.createdAt)} · {r.poster ? `@${r.poster}` : "no username"}
                   {r.hasEmail ? "" : " · no email"}
                   {r.seed ? " · seed" : ""}
+                  {r.flagged && <span className="ml-1 rounded-full bg-red-100 px-2 py-0.5 font-semibold text-red-700">Blocked words</span>}
                 </p>
                 <Link href={`/b/${r.slug}`} className="block text-[15px] font-medium leading-snug text-ink hover:underline">
                   {r.title}
