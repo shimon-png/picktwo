@@ -2,6 +2,8 @@
 import { useEffect, useState } from "react";
 import { BellRing, Check } from "lucide-react";
 import { api, toast } from "@/lib/client";
+import { isNativeApp } from "@/lib/native";
+import { enableNativePush } from "@/components/app/NativeBridge";
 
 const KEY = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY ?? "";
 
@@ -16,7 +18,14 @@ function keyBytes(b64: string) {
  */
 export function PushButton({ label = "Notify me when the results are in", onText = "You’ll get a notification when the results are in." }: { label?: string; onText?: string }) {
   const [state, setState] = useState<"hidden" | "ready" | "on">("hidden");
+  const [native, setNative] = useState(false);
   useEffect(() => {
+    // iPhone app: native notifications (APNs) instead of web push.
+    if (isNativeApp()) {
+      setNative(true);
+      setState("ready");
+      return;
+    }
     if (!KEY) return;
     if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) return;
     navigator.serviceWorker.ready
@@ -37,6 +46,10 @@ export function PushButton({ label = "Notify me when the results are in", onText
       className="btn-outline inline-flex items-center gap-2 !py-1.5 text-[14px]"
       onClick={async () => {
         try {
+          if (native) {
+            const on = await enableNativePush();
+            return setState(on ? "on" : "hidden");
+          }
           const perm = await Notification.requestPermission();
           if (perm !== "granted") return setState("hidden");
           const reg = await navigator.serviceWorker.ready;
