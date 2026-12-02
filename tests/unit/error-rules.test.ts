@@ -82,6 +82,7 @@ describe("not our bug + explanations", () => {
   it("ignores browser extensions' messaging errors", () => {
     expect(isNotOurBug("Invalid call to runtime.sendMessage(). Tab not found.")).toBe(true);
     expect(isNotOurBug("Extension context invalidated.")).toBe(true);
+    expect(isNotOurBug("Object Not Found Matching Id:2, MethodName:update, ParamCount:4")).toBe(true);
     expect(isNotOurBug("Cannot read properties of undefined (reading 'votesA')")).toBe(false);
   });
 });

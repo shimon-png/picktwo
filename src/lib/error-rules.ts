@@ -111,6 +111,8 @@ const THIRD_PARTY = [
   /(chrome|moz|safari(-web)?)-extension:\/\//i, /ResizeObserver loop/i,
   // Browser extensions' own messaging (Safari / Chrome web extensions; Shimon, Dec 1 2026): never our code.
   /\bruntime\.(sendMessage|connect)\b/, /\b(chrome|browser)\.runtime\b/, /Extension context invalidated/i,
+  // Microsoft Outlook / 365 "Safe Links" scanner opening links in our emails in a hidden browser (Dec 2 2026).
+  /Object Not Found Matching Id:\d+, MethodName:/,
 ];
 export function isThirdPartyNoise(message: string | null | undefined, stack?: string | null): boolean {
   const text = `${message ?? ""}\n${stack ?? ""}`;
