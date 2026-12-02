@@ -47,6 +47,8 @@ export function HeroBattle({
       setRes(null);
       if (handlePostRequired(e)) return;
       if (e instanceof ApiError && e.code === "SIGNUP_REQUIRED") onGate?.();
+      // Closed while the page was open: say so plainly, not as a red error (Dec 2 2026).
+      else if (e instanceof ApiError && e.code === "VOTING_CLOSED") toast("That one just closed. Try the next battle.");
       else toast((e as Error).message, "error");
     }
   }

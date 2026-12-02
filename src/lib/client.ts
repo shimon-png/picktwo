@@ -1,5 +1,14 @@
 "use client";
 import { reportError } from "@/lib/report-error";
+import { NETWORK_MESSAGE, isRetryable } from "@/lib/error-rules";
+
+// The page is being left (navigation, tab closed, app swiped away): requests cut off now aren't errors.
+let leaving = false;
+if (typeof window !== "undefined") {
+  window.addEventListener("pagehide", () => (leaving = true));
+  window.addEventListener("pageshow", () => (leaving = false));
+}
+const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export class ApiError extends Error {
   constructor(public code: string, message: string, public status: number) {
@@ -10,20 +19,31 @@ export class ApiError extends Error {
 export async function api<T = unknown>(path: string, opts: { method?: string; body?: unknown; form?: FormData } = {}): Promise<T> {
   const method = opts.method ?? (opts.body || opts.form ? "POST" : "GET");
   const started = Date.now();
-  let res: Response;
-  try {
-    res = await fetch(path, {
+  const send = () =>
+    fetch(path, {
       method,
       headers: opts.body ? { "Content-Type": "application/json" } : undefined,
       body: opts.form ?? (opts.body ? JSON.stringify(opts.body) : undefined),
     });
+  let res: Response;
+  try {
+    try {
+      res = await send();
+    } catch (first) {
+      // A blip (weak signal, Wi-Fi ↔ cellular): try once more for reads, votes and skips (Dec 2 2026).
+      if (!isRetryable(method, path) || (first instanceof DOMException && first.name === "AbortError")) throw first;
+      await wait(700);
+      res = await send();
+    }
   } catch (e) {
-    // Health tab: the request never reached us (offline, timeout, blocked).
-    // Not a bug: offline, the request was cancelled, or the app went to the background mid-request.
-    const away = typeof document !== "undefined" && document.visibilityState === "hidden";
+    // Health tab: the request never reached us (offline, timeout, blocked), even after the retry.
+    // Not a bug: offline, the request was cancelled, or the app went to the background / the page was left mid-request.
+    const away = leaving || (typeof document !== "undefined" && document.visibilityState === "hidden");
     const aborted = e instanceof DOMException && e.name === "AbortError";
-    if ((typeof navigator === "undefined" || navigator.onLine !== false) && !away && !aborted) reportError("fetch", `Network error: ${method} ${apiRoute(path)}`, { code: "NETWORK" });
-    throw e;
+    if (aborted) throw e;
+    if ((typeof navigator === "undefined" || navigator.onLine !== false) && !away) reportError("fetch", `Network error: ${method} ${apiRoute(path)}`, { code: "NETWORK" });
+    // A friendly line instead of the browser's raw "Load failed" / "Failed to fetch".
+    throw new ApiError("NETWORK", NETWORK_MESSAGE, 0);
   }
   const ms = Date.now() - started;
   // Slow = someone waited. Admin tools, Pickbot (AI) and the prefetched "people like you" questions run in the background.
@@ -44,7 +64,8 @@ function apiRoute(path: string) {
 
 export function toast(text: string, tone: Toast["tone"] = "default") {
   // Health tab: every red error toast people see (app strings only).
-  if (tone === "error") reportError("toast", text);
+  // The connection-lost line is already recorded as the failed request itself.
+  if (tone === "error" && text !== NETWORK_MESSAGE) reportError("toast", text);
   window.dispatchEvent(new CustomEvent("pt:toast", { detail: { id: Date.now() + Math.random(), text, tone } }));
 }
 

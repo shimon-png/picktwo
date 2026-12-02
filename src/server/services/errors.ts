@@ -71,7 +71,9 @@ export async function recordError(e: ErrorInput): Promise<void> {
     // Error toasts mirror a server error (already alerted) or a flow answer, and dropped connections (NETWORK) are
     // usually the visitor's signal (Shimon, Dec 1 2026): these only alert on a spike (5+ people in 15 min).
     const spikeOnly = e.kind === "toast" || e.code === "NETWORK";
-    const reason = alertReason({ isNew: !prev && !spikeOnly, status: prev?.status ?? "NEW", lastAlertAt: prev?.lastAlertAt ?? null }, people, now);
+    // A spike-only problem marked Fixed that shows up once more (a phone still offline after the retry) isn't news either.
+    const status = spikeOnly && prev?.status === "FIXED" ? "NEW" : (prev?.status ?? "NEW");
+    const reason = alertReason({ isNew: !prev && !spikeOnly, status, lastAlertAt: prev?.lastAlertAt ?? null }, people, now);
     // A brand-new problem gets its AI explanation right away, so the alert and the Health tab say what to do.
     if (!prev) await explainIssue(fp).catch(() => null);
     if (!reason) return;

@@ -111,6 +111,8 @@ const THIRD_PARTY = [
   /(chrome|moz|safari(-web)?)-extension:\/\//i, /ResizeObserver loop/i,
   // Browser extensions' own messaging (Safari / Chrome web extensions; Shimon, Dec 1 2026): never our code.
   /\bruntime\.(sendMessage|connect)\b/, /\b(chrome|browser)\.runtime\b/, /Extension context invalidated/i,
+  // Safari hides extension scripts behind webkit-masked-url://hidden/ (Dec 2 2026: "response.innerHTML" on /vote).
+  /webkit-masked-url:/i,
 ];
 export function isThirdPartyNoise(message: string | null | undefined, stack?: string | null): boolean {
   const text = `${message ?? ""}\n${stack ?? ""}`;
@@ -197,4 +199,17 @@ export function ruleExplanation(issue: { title: string; stack?: string | null },
     };
   }
   return null;
+}
+
+/** What people see when a request never reached us (instead of Safari's "Load failed" / Chrome's "Failed to fetch"). */
+export const NETWORK_MESSAGE = "Connection lost. Check your signal and tap again.";
+
+/**
+ * Safe to send again after a network failure (Dec 2 2026): reads, and votes / skips, which the server treats as
+ * idempotent (one vote row per person and battle; the same pick again changes nothing). Never posts, messages or
+ * anything else that could be created twice.
+ */
+export function isRetryable(method: string, path: string): boolean {
+  if (method.toUpperCase() === "GET") return true;
+  return method.toUpperCase() === "POST" && /^\/api\/battles\/[^/?]+\/(vote|skip)(\?|$)/.test(path);
 }

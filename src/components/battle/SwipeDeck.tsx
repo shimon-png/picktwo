@@ -46,6 +46,8 @@ export type DeckTopics = {
   softEvery: number;
 };
 type Card = BattleCard & { topic?: TopicId };
+/** Still open for votes (a card can sit in the deck past its deadline). */
+const stillOpen = (c: { deadline: string }) => !c.deadline || new Date(c.deadline).getTime() > Date.now();
 const TOPIC_KEYS = { picker: "cp:topicPicker", skips: "cp:skips", streak: "cp:topicStreak", votes: "cp:topicVotes" };
 function readJson<T>(key: string, fallback: T): T {
   try {
@@ -267,7 +269,7 @@ export function SwipeDeck({
   // Never show a battle this browser already voted on or skipped (e.g. a cached feed after switching tabs).
   useEffect(() => {
     const done = doneIds();
-    if (done.size) setQueue((q) => q.filter((i) => !done.has(i.id)));
+    setQueue((q) => q.filter((i) => !done.has(i.id) && stillOpen(i)));
   }, []);
 
   // Keep the tier line in sync with balance changes from anywhere (e.g. the reason bonus).
@@ -282,7 +284,7 @@ export function SwipeDeck({
       const r = await api<{ items: Card[]; counts?: Record<TopicId, number> }>(`/api/feed${topics ? `?topic=${topicRef.current}` : ""}`);
       if (topics && r.counts) setCounts(r.counts);
       const done = doneIds();
-      const fresh = r.items.filter((i) => !seen.current.has(i.id) && !done.has(i.id));
+      const fresh = r.items.filter((i) => !seen.current.has(i.id) && !done.has(i.id) && stillOpen(i));
       fresh.forEach((i) => seen.current.add(i.id));
       if (fresh.length) setQueue((q) => [...q, ...fresh]);
     } catch {}
@@ -306,7 +308,7 @@ export function SwipeDeck({
         if (topicRef.current !== t) return;
         if (r.counts) setCounts(r.counts);
         const done = doneIds();
-        const fresh = r.items.filter((i) => !done.has(i.id));
+        const fresh = r.items.filter((i) => !done.has(i.id) && stillOpen(i));
         fresh.forEach((i) => seen.current.add(i.id));
         setQueue(fresh);
       } catch {
@@ -327,7 +329,8 @@ export function SwipeDeck({
   const advance = useCallback((dir: -1 | 1) => {
     setFly(dir);
     setTimeout(() => {
-      setQueue((q) => q.slice(1));
+      // Skip past any battle whose deadline passed while it waited in the queue.
+      setQueue((q) => q.slice(1).filter(stillOpen));
       setFly(0);
       setGrab(null);
       setThrown(null);
@@ -396,6 +399,15 @@ export function SwipeDeck({
         setVoted(null);
         setResult(null);
         setGuestLeft(0);
+        return false;
+      }
+      // It closed while it sat in the deck: no red error, just the next battle (Dec 2 2026).
+      if (e instanceof ApiError && e.code === "VOTING_CLOSED") {
+        setVoted(null);
+        setResult(null);
+        markDone(card.id);
+        toast("That one just closed. Here’s the next battle.");
+        advance(-1);
         return false;
       }
       setVoted(null);
