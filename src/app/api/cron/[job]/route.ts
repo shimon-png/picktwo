@@ -7,6 +7,7 @@ import { runDailyEmails, runHourlyEmails } from "@/server/services/lifecycle";
 import { deliverPickbotResults, purgeOldThreads } from "@/server/services/pickbot";
 import { runAutoSeed } from "@/server/services/auto-seed";
 import { sendHealthDigest } from "@/server/services/health";
+import { pauseFlaggedBattles } from "@/server/services/low-content";
 
 export const dynamic = "force-dynamic";
 export const maxDuration = 300;
@@ -27,7 +28,10 @@ const JOBS: Record<string, () => Promise<unknown>> = {
     pickbotResults: await deliverPickbotResults(),
     // Hourly so new battles (incl. auto-seeded ones) get AI tags before people's taste profiles need them.
     tagging: await tagUntagged(100),
+    // Pauses battles whose text the word filter flags (disguised slurs that got through before it learned them).
+    wordFilter: await pauseFlaggedBattles().catch((e) => ({ error: String(e) })),
   }),
+  "word-filter": () => pauseFlaggedBattles(),
   "pickbot-results": () => deliverPickbotResults(),
   // Hourly, on its own so a slow batch never delays the emails: more seed battles when the 10th top voter runs low.
   "auto-seed": () => runAutoSeed(),

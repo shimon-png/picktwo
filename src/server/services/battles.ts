@@ -72,7 +72,7 @@ function cleanTags(tags: CreateBattleInput["tags"]): BattleTags {
 export async function createBattle(actor: User, input: CreateBattleInput, opts: { asAdmin?: boolean; pickbot?: boolean; quick?: boolean } = {}) {
   if (!actor.isAdultConfirmed || !actor.handle) throw new AppError("FORBIDDEN", "Finish setting up your profile first");
   if (input.postAs && !opts.asAdmin) throw new AppError("FORBIDDEN", "Only admins can post as another user");
-  assertCleanText(input.title, input.context, input.options[0].label, input.options[1].label, input.postAs);
+  assertCleanText(input.title, input.context, input.options[0].label, input.options[1].label, input.options[0].description, input.options[1].description, input.postAs);
   const badZips = (input.tags.target?.zips ?? []).filter((z) => z.trim() && !checkZipTarget(z));
   if (badZips.length) throw new AppError("VALIDATION", `Not a real ZIP code or prefix: ${badZips.join(", ")}`);
   const user = opts.pickbot
