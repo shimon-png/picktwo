@@ -18,6 +18,7 @@ export function ResultBars({
   likeYou,
   onUnlock,
   onPhoto,
+  big,
 }: {
   side: "A" | "B";
   everyone: Score | null;
@@ -26,17 +27,38 @@ export function ResultBars({
   likeYou?: LikeYou | null;
   onUnlock?: (q: "sex" | "age") => void;
   onPhoto: boolean;
+  /** Vote deck + battle page result (Alex, Dec 2 2026, option 1): bigger numbers and bars, the vote count beside the
+   * group name instead of a line under each bar. */
+  big?: boolean;
 }) {
   const rows = [
     everyone && { key: "all", title: "Everyone", icon: <Users className="size-3.5" aria-hidden />, s: everyone },
     likeYou?.kind === "score" && { key: "you", title: likeYou.label, icon: <UserRound className="size-3.5" aria-hidden />, s: likeYou, lime: true },
     experts && experts.total > 0 && { key: "pro", title: "Experts", icon: <BadgeCheck className="size-3.5 text-amber-300" aria-hidden />, s: experts },
   ].filter(Boolean) as { key: string; title: string; icon: React.ReactNode; s: Score; lime?: boolean }[];
+  // Bar colours: Everyone in the side's colour, people like you violet, Experts amber (no lime: action buttons only).
+  const barClass = (key: string) => (key === "you" ? "bg-violet" : key === "pro" ? "bg-amber" : side === "A" ? "bg-a" : "bg-b");
   if (!rows.length && likeYou?.kind !== "locked") return null;
   return (
-    <span className="mt-2 flex flex-col gap-2" aria-live="polite">
-      {rows.map(({ key, title, icon, s, lime }) => {
+    <span className={cn("mt-2 flex flex-col", big ? "gap-3" : "gap-2")} aria-live="polite">
+      {rows.map(({ key, title, icon, s }) => {
         const p = side === "A" ? s.a : s.b;
+        if (big)
+          return (
+            <span key={key} className="block">
+              <span className={cn("flex items-baseline gap-1.5 text-[13px] font-semibold", !onPhoto && "text-zinc-600")} style={onPhoto ? ON_PHOTO.strong : undefined}>
+                <span className="self-center">{icon}</span>
+                {title}
+                <span className={cn("text-[11px] font-normal tabular-nums", !onPhoto && "text-zinc-500")} style={onPhoto ? ON_PHOTO.soft : undefined}>
+                  · {s.total.toLocaleString()} vote{s.total === 1 ? "" : "s"}
+                </span>
+                <span className="ml-auto font-display text-[30px] leading-none tabular-nums text-current">{p}%</span>
+              </span>
+              <span className={cn("mt-1 block h-2.5 overflow-hidden rounded-full", !onPhoto && "bg-black/10")} style={onPhoto ? ON_PHOTO.track : undefined}>
+                <span className={cn("block h-full rounded-full transition-[width] duration-700 ease-out", barClass(key))} style={{ width: `${p}%` }} />
+              </span>
+            </span>
+          );
         return (
           <span key={key} className="block">
             <span className={cn("flex items-baseline gap-1.5 text-[12px] font-medium", !onPhoto && "text-zinc-600")} style={onPhoto ? ON_PHOTO.strong : undefined}>
@@ -46,7 +68,7 @@ export function ResultBars({
             </span>
             <span className={cn("mt-1 block h-2 overflow-hidden rounded-full", !onPhoto && "bg-black/10")} style={onPhoto ? ON_PHOTO.track : undefined}>
               <span
-                className={cn("block h-full rounded-full transition-[width] duration-700 ease-out", lime ? "bg-cta" : side === "A" ? "bg-a" : "bg-b")}
+                className={cn("block h-full rounded-full transition-[width] duration-700 ease-out", barClass(key))}
                 style={{ width: `${p}%` }}
               />
             </span>
@@ -61,7 +83,7 @@ export function ResultBars({
           <Lock className="size-3.5" aria-hidden />
           People like you
           {onUnlock ? (
-            <button type="button" data-nodrag className="ml-auto text-cta underline underline-offset-2" onClick={() => onUnlock(likeYou.question)}>
+            <button type="button" data-nodrag className="ml-auto font-semibold underline underline-offset-2" onClick={() => onUnlock(likeYou.question)}>
               {likeYou.label}
             </button>
           ) : (

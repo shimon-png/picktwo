@@ -168,6 +168,11 @@ body {
   100% { transform: scale(1); opacity: 1; }
 }
 .animate-pop { animation: pop 0.25s ease-out; }
+/* Vote deck result countdown bar (SwipeDeck NextBattleIn). */
+@keyframes cp-countdown {
+  from { width: 100%; }
+  to { width: 0%; }
+}
 .tour-hole { outline: 2px solid #fff; outline-offset: 2px; }
 
 @keyframes toast-in {

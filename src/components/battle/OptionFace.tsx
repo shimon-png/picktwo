@@ -32,6 +32,7 @@ export function OptionFace({
   className,
   big,
   compact,
+  quiet,
   children,
 }: {
   side: "A" | "B";
@@ -45,6 +46,8 @@ export function OptionFace({
   big?: boolean;
   /** Squeezed narrow by the drag-to-grow deck: keep the photo and %, hide the text. */
   compact?: boolean;
+  /** Text option showing results (Vote deck): drop the description and the "More" pill so the result bars fit. */
+  quiet?: boolean;
   /** Extra content under the name (e.g. result bars on the picked photo). */
   children?: React.ReactNode;
 }) {
@@ -62,6 +65,7 @@ export function OptionFace({
           className,
           big,
           compact,
+          quiet,
         }}
       >
         {children}
@@ -287,6 +291,7 @@ function TextFace({
   className,
   big,
   compact,
+  quiet,
   children,
 }: {
   side: "A" | "B";
@@ -298,10 +303,12 @@ function TextFace({
   className?: string;
   big?: boolean;
   compact?: boolean;
+  quiet?: boolean;
   children?: React.ReactNode;
 }) {
   const isA = side === "A";
   const [open, setOpen] = useState(false);
+  if (quiet) description = null;
   const { box, inner, overflow } = useFitText(
     `${label}|${description ?? ""}|${big ? 1 : 0}|${compact ? 1 : 0}`,
   );
@@ -358,7 +365,7 @@ function TextFace({
           </span>
         </span>
       </span>
-      {overflow && !compact && (
+      {overflow && !compact && !quiet && (
         <span
           className={cn(
             "absolute inset-x-0 bottom-0 z-10 flex justify-end bg-gradient-to-t pt-6 pb-1.5",

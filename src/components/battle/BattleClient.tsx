@@ -294,15 +294,30 @@ export function BattleClient({ initial, signedIn, shareUrl, source = "link" }: {
             "Voting has closed. Results are only shown to people who voted."
           ) : null}
         </p>
-        {res && res.total > 0 && (
-          <div className="mt-3">
-            <Scores everyone={res} experts={v.expertResults} labelA={A.label} labelB={B.label} />
+        {res && res.total > 0 && v.myVote ? (
+          // Voters (Alex, Dec 2 2026, same look as the Vote deck result): their pick with Everyone, people like you
+          // and Experts as big bars on a bright card in the pick's colour.
+          <div className={cn("optcard mt-3 rounded-[14px] p-3 shadow-soft", v.myVote.side === "A" ? "optcard-a" : "optcard-b")}>
+            <p className="text-[12px] font-semibold">
+              Your pick · <span className="optcard-label text-[15px]">{v.myVote.side === "A" ? A.label : B.label}</span>
+            </p>
+            <ResultBars
+              big
+              side={v.myVote.side}
+              everyone={res}
+              experts={v.expertResults}
+              likeYou={v.myVote.id !== "pending" ? v.likeYou : null}
+              onUnlock={(q) => setAboutCard({ id: q })}
+              onPhoto={false}
+            />
           </div>
-        )}
-        {v.likeYou && v.myVote && v.myVote.id !== "pending" && (
-          <div className="mt-2 rounded-[14px] bg-surface px-3 py-2">
-            <ResultBars side={v.myVote.side} everyone={null} likeYou={v.likeYou} onUnlock={(q) => setAboutCard({ id: q })} onPhoto={false} />
-          </div>
+        ) : (
+          res &&
+          res.total > 0 && (
+            <div className="mt-3">
+              <Scores everyone={res} experts={v.expertResults} labelA={A.label} labelB={B.label} />
+            </div>
+          )
         )}
         {aboutCard && (
           <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink/40 p-3 md:items-center" onClick={() => setAboutCard(null)}>
