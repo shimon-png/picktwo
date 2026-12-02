@@ -8,6 +8,7 @@ import {
   e2eArm,
   emailLockDecision,
   gateEmailOn,
+  median,
   nyStart,
   peopleForMean,
   peopleForRate,
@@ -141,5 +142,23 @@ describe("votes × battles × sign-ups trade-off", () => {
     expect(g4.frontier).toBe(false);
     // Empty groups are never "best".
     expect(rows.find((r) => r.key === "g2_req")!.frontier).toBe(false);
+  });
+});
+
+describe("gate timing × email lock: median and past the wall", () => {
+  const p = (arm: "g3_opt" | "baseline", votes: number) => ({ arm, votes, sawWall: true, posted: false, sawEmail: false, gaveEmail: false, returned: false });
+  it("median ignores one heavy voter; past the wall uses each group's own wall", () => {
+    expect(median([])).toBeNull();
+    expect(median([3, 70, 3])).toBe(3);
+    expect(median([2, 4, 3, 1])).toBe(2.5);
+    const s = summarizeGateEmail([p("g3_opt", 3), p("g3_opt", 3), p("g3_opt", 70), p("g3_opt", 0), p("baseline", 2), p("baseline", 3)]);
+    const rows = tradeoff(s.arms, s.baseline);
+    const g3 = rows.find((r) => r.key === "g3_opt")!;
+    expect(g3.votesPer).toBe(19);
+    expect(g3.votesMedian).toBe(3);
+    expect(g3.pastWall).toBe(0.25);
+    const b = rows.find((r) => r.key === "baseline")!;
+    expect(b.pastWall).toBe(0.5);
+    expect(rows.find((r) => r.key === "g2_req")!.votesMedian).toBeNull();
   });
 });

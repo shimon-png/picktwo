@@ -186,6 +186,10 @@ export type TradeoffRow = {
   key: GateEmailArm | "baseline";
   people: number;
   votesPer: number | null;
+  /** Median votes per person (Alex, Dec 2: one heavy voter can swing a small group's average). */
+  votesMedian: number | null;
+  /** Share who voted past their group's wall (the baseline day's wall was after 2). */
+  pastWall: number | null;
   /** Battles posted per 100 people. */
   battlesPer100: number | null;
   /** Share who signed up (gave an email and finished sign-up). */
@@ -196,21 +200,34 @@ export type TradeoffRow = {
   frontier: boolean;
 };
 
+/** The post wall on the baseline day (Dec 1 2026: everyone after 2 votes). */
+export const BASELINE_WALL = 2;
+
+/** Median of a list (average of the middle two for an even count); null when empty. */
+export function median(xs: number[]): number | null {
+  if (!xs.length) return null;
+  const s = [...xs].sort((a, b) => a - b);
+  const m = Math.floor(s.length / 2);
+  return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
+}
+
 /**
  * Alex (Dec 2): every read of this test shows votes, battles and sign-ups side by side, so the trade-off between
  * a later wall (more votes), fewer battles, and a required email (more sign-ups) is visible at a glance.
  */
 export function tradeoff(arms: Record<GateEmailArm, GateEmailArmStats>, baseline?: GateEmailArmStats): TradeoffRow[] {
-  const base = (s: GateEmailArmStats) => ({
+  const base = (s: GateEmailArmStats, wall: number) => ({
     people: s.people,
     votesPer: s.people ? s.votes / s.people : null,
+    votesMedian: median(s.voteList),
+    pastWall: s.people ? s.voteList.filter((v) => v > wall).length / s.people : null,
     battlesPer100: s.people ? (100 * s.battles) / s.people : null,
     signupRate: s.people ? s.signedUp / s.people : null,
   });
-  const c = base(arms[GATE_EMAIL_CONTROL]);
+  const c = base(arms[GATE_EMAIL_CONTROL], armAfter(GATE_EMAIL_CONTROL));
   const rel = (v: number | null, ref: number | null) => (v == null || ref == null || ref === 0 ? null : (v - ref) / ref);
   const rows = GATE_EMAIL_ARMS.map((a) => {
-    const r = base(arms[a]);
+    const r = base(arms[a], armAfter(a));
     return {
       key: a,
       ...r,
@@ -231,5 +248,5 @@ export function tradeoff(arms: Record<GateEmailArm, GateEmailArmStats>, baseline
       return w.every((x, i) => x >= v[i]) && w.some((x, i) => x > v[i]);
     });
   }
-  return baseline ? [{ key: "baseline", ...base(baseline), vsControl: { votes: null, battles: null, signups: null }, frontier: false }, ...rows] : rows;
+  return baseline ? [{ key: "baseline", ...base(baseline, BASELINE_WALL), vsControl: { votes: null, battles: null, signups: null }, frontier: false }, ...rows] : rows;
 }
