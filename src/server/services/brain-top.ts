@@ -23,11 +23,13 @@ export type TopNumbers = {
   signupRate: Kpi;
   /** Of people first seen on a day, the share back the next day; headline = the newest day whose next day is over. */
   returnD1: Kpi;
+  /** Of people first seen on a day, the share who cast their first vote that same day (Shimon, Dec 2 2026). */
+  firstVote: Kpi;
   breakEven: Kpi;
   today: string;
   signupsToday: number;
   /** Day by day for the table on the top screen, newest first (at least 16 days, more for a 30-day window). */
-  daily: { day: string; visitors: number; visits: number; signups: number; votes: number; voters: number; posts: number; pickbot: number; pageviews: number }[];
+  daily: { day: string; visitors: number; visits: number; signups: number; votes: number; voters: number; posts: number; pickbot: number; pageviews: number; newVisitors: number; firstVoted: number }[];
   ue: Awaited<ReturnType<typeof ueBasics>>;
 };
 
@@ -56,15 +58,22 @@ export async function topNumbers(view: BrainView, days = 7): Promise<TopNumbers>
         count(*) FILTER (WHERE NOT (COALESCE(pv.act, false) OR COALESCE(pv.views, 0) > 1 OR vv.who IS NOT NULL))::int AS bounced
       FROM s LEFT JOIN pv ON pv.who = s.who AND pv.day = s.day LEFT JOIN vv ON vv.who = s.who AND vv.day = s.day
       GROUP BY 1`),
-    db.execute<{ day: string; new_visitors: number; back: number }>(sql`
+    db.execute<{ day: string; new_visitors: number; back: number; voted: number }>(sql`
       WITH a AS (
         SELECT ${WHO_E} AS who, (e.created_at AT TIME ZONE ${TZ})::date AS d
         FROM ${EV_FROM} WHERE e.name IN ('session_start', 'page_view') AND e.created_at >= ${firstFrom} AND ${ev} AND ${WHO_E} IS NOT NULL
         GROUP BY 1, 2
       ),
-      f AS (SELECT who, min(d) AS first FROM a GROUP BY 1)
-      SELECT to_char(f.first, 'YYYY-MM-DD') AS day, count(*)::int AS new_visitors, count(a2.who)::int AS back
-      FROM f LEFT JOIN a a2 ON a2.who = f.who AND a2.d = f.first + 1
+      f AS (SELECT who, min(d) AS first FROM a GROUP BY 1),
+      -- First vote ever (counted votes in the same scope), to see who voted on their very first day.
+      fv AS (
+        SELECT ${WHO_V} AS who, min((v.created_at AT TIME ZONE ${TZ})::date) AS d
+        FROM ${V_FROM} WHERE v.created_at >= ${firstFrom} AND NOT v.flagged AND ${vt} AND ${WHO_V} IS NOT NULL
+        GROUP BY 1
+      )
+      SELECT to_char(f.first, 'YYYY-MM-DD') AS day, count(*)::int AS new_visitors, count(a2.who)::int AS back,
+        count(fv.who) FILTER (WHERE fv.d = f.first)::int AS voted
+      FROM f LEFT JOIN a a2 ON a2.who = f.who AND a2.d = f.first + 1 LEFT JOIN fv ON fv.who = f.who
       WHERE f.first >= (${since}::timestamptz AT TIME ZONE ${TZ})::date
       GROUP BY f.first`),
     ueBasics(),
@@ -88,9 +97,15 @@ export async function topNumbers(view: BrainView, days = 7): Promise<TopNumbers>
     posts: Number(d.posts),
     pickbot: askedBy.get(d.day) ?? 0,
     pageviews: Number(d.pageviews),
+    newVisitors: 0,
+    firstVoted: 0,
   }));
   const bounceBy = new Map([...bounce].map((r) => [r.day, r]));
   const retBy = new Map([...ret].map((r) => [r.day, r]));
+  for (const r of rows) {
+    r.newVisitors = Number(retBy.get(r.day)?.new_visitors ?? 0);
+    r.firstVoted = Number(retBy.get(r.day)?.voted ?? 0);
+  }
   const be = (r: { visitors: number; visits: number; votes: number; signups: number }) =>
     r.visitors ? unitEconomics({ ...r, costPerVisitor: ue.costPerVisitor }, ue.assumptions).breakEven : null;
   const prior = rows.slice(1, 8).reduce((t, r) => ({ visitors: t.visitors + r.visitors, visits: t.visits + r.visits, votes: t.votes + r.votes, signups: t.signups + r.signups }), {
@@ -111,6 +126,7 @@ export async function topNumbers(view: BrainView, days = 7): Promise<TopNumbers>
       rows.map((r) => ({ day: r.day, num: Number(retBy.get(r.day)?.back ?? 0), den: Number(retBy.get(r.day)?.new_visitors ?? 0) })),
       retAt < 0 ? rows.length : retAt,
     ),
+    firstVote: ratioKpi(rows.map((r) => ({ day: r.day, num: r.firstVoted, den: r.newVisitors }))),
     breakEven: valueKpi(
       rows.map((r) => ({ day: r.day, v: be(r) })),
       be(prior),

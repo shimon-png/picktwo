@@ -1,5 +1,5 @@
 /**
- * The Brain's top screen (Alex, Nov 28 2026): six headline numbers with a 14-day sparkline and the change against the
+ * The Brain's top screen (Alex, Nov 28 2026): seven headline numbers with a 14-day sparkline and the change against the
  * 7 days before, then the funnel strip. Everything opens the list or Journey step behind it.
  */
 import Link from "next/link";
@@ -31,6 +31,15 @@ export function KpiTiles({ top, listHref, journeyHref, growthHref }: { top: TopN
     { key: "visitors", label: "Visitors today", kpi: top.visitors, fmt: (v) => Math.round(v).toLocaleString(), higherIsBetter: true, sub: "people, so far today", href: listHref("visitors", top.today) },
     { key: "bounce", label: "Bounce rate today", kpi: top.bounce, fmt: pct0, higherIsBetter: false, sub: "dashed line = 80% benchmark", href: journeyHref("bounced"), bench: 0.8 },
     { key: "vpv", label: "Votes per visitor today", kpi: top.votesPerVisitor, fmt: (v) => v.toFixed(2), higherIsBetter: true, sub: "votes ÷ everyone who visited", href: listHref("votes", top.today) },
+    {
+      key: "firstVote",
+      label: "Visit → first vote today",
+      kpi: top.firstVote,
+      fmt: pct0,
+      higherIsBetter: true,
+      sub: "first-time visitors who voted that same day",
+      href: journeyHref("voted"),
+    },
     { key: "signup", label: "Sign-up rate today", kpi: top.signupRate, fmt: pct1, higherIsBetter: true, sub: `${top.signupsToday} sign-up${top.signupsToday === 1 ? "" : "s"} so far`, href: listHref("signups", top.today) },
     {
       key: "return",
@@ -44,7 +53,7 @@ export function KpiTiles({ top, listHref, journeyHref, growthHref }: { top: TopN
     { key: "be", label: "Break-even per visitor today", kpi: top.breakEven, fmt: money, higherIsBetter: true, sub: "most we can pay for a visitor", href: growthHref },
   ];
   return (
-    <div className="grid grid-cols-2 gap-2 md:grid-cols-3" aria-label="Headline numbers">
+    <div className="grid grid-cols-2 gap-2 md:grid-cols-4" aria-label="Headline numbers">
       {tiles.map((t) => (
         <Link key={t.key} href={t.href} className="card block space-y-1 p-4 transition hover:ring-1 hover:ring-accent">
           <div className="text-xs text-zinc-500">{t.label} ›</div>
