@@ -65,6 +65,10 @@ export type BattleTags = {
   /** "Post anonymously" (lib/anon.ts): the real poster stays in author_id for owner flows; everyone else sees "Anonymous". */
   anon?: boolean;
   /** Written by auto-seeding (services/auto-seed.ts): batch, poster voice, topic, planned split, photo credits. Never sent to the browser. */
+  /** Fresh battles test (lib/fresh.ts): the battle's group, stamped once when a real person posts it. */
+  fresh?: { arm: "on" | "holdout" };
+  /** Fresh battles: Claude's guess at the share for A (5–95), made at posting for the "on" group. Shown labelled as a guess. */
+  prediction?: { a: number; model: string; at: string };
   seed?: { auto: string; voice: "F" | "M" | "N"; topic: string; kind: "text" | "photo"; pctA: number; photos?: { id: number | string; by: string; page: string }[] };
 };
 

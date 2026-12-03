@@ -303,6 +303,20 @@ export const ECONOMY_DEFAULTS = {
   firstCardsFrom: 202612021200,
   /** Deck + homepage hero after the first cards (everyone): each slot is a real person's battle with this chance (0–1), else the battle most likely to get a vote. 1 = real people's battles always first (the old rule). */
   realShare: 0.67,
+  /** Fresh battles test (Shimon, Dec 3 2026; lib/fresh.ts): 1 = real people's new battles get early-state copy, a deck boost and an AI split guess; 0 = off (no new stamps, no boost, nothing shown). */
+  freshOn: 1,
+  /** Percent of new real battles (by slug, stamped at posting) that get none of it, to measure the lift. */
+  freshHoldoutPct: 20,
+  /** Deck boost: a battle in the "on" group posted under this many hours ago… */
+  freshBoostHours: 1,
+  /** …with fewer than this many votes goes near the top of the Vote deck… */
+  freshBoostVotes: 10,
+  /** …at most this many such battles per deck load. 0 = no boost (early states and guesses stay on). */
+  freshBoostSlots: 2,
+  /** "Results usually settle around N": the early-state line and the AI guess show below this many votes. */
+  freshTarget: 20,
+  /** 1 = Claude guesses the split when a battle in the "on" group is posted (needs ANTHROPIC_API_KEY). */
+  freshPredict: 1,
   /** Skip-streak rescue: after this many skips in a row, the deck brings the remaining card people vote on most to the front. 0 = off. */
   skipRescueAfter: 2,
   /** Data brain Phase 4: win-back emails to people drifting away. 0 = off (default), 1 = on. */

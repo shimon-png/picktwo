@@ -2,11 +2,12 @@ import Link from "next/link";
 import { ARM_LABELS } from "@/server/services/gate-test-rules";
 import { TOPICS_ARM_LABELS } from "@/server/services/topics-test-rules";
 import { Rows, gateRow, nyTime, pct, pctN, perVisitor, verdict, barVerdict, type TabProps } from "../ui";
+import { FreshResults } from "../fresh-test";
 import { GateEmailDetails, GateEmailTradeoff, PostGateDetails, TestCard, loadTests } from "../tests";
 
 /** Every test on the same card, live ones first; the old per-test tables sit behind "Show details". */
 export async function ExperimentsTab({ days, view }: TabProps) {
-  const { gt, ab, pb, pk, wb, tp, pg, ge, summaries } = await loadTests(view, days);
+  const { gt, ab, pb, pk, wb, tp, pg, ge, fs, summaries } = await loadTests(view, days);
   const order = [...summaries].sort((a, b) => Number(b.live) - Number(a.live));
   const pv = (p: number | null) => (p == null ? "no p yet" : p < 0.05 ? `real difference (p = ${p.toFixed(3)})` : `could be chance (p = ${p.toFixed(2)})`);
   const details: Record<string, React.ReactNode> = {
@@ -193,7 +194,7 @@ export async function ExperimentsTab({ days, view }: TabProps) {
         &quot;… ahead&quot; (p &lt; 0.05), No difference, Off. Judge tests over 4+ days so daily noise evens out.
       </p>
       {order.map((x) => (
-        <TestCard key={x.id} t={x} body={x.id === "gate-email" ? <GateEmailTradeoff ge={ge} /> : undefined}>
+        <TestCard key={x.id} t={x} body={x.id === "gate-email" ? <GateEmailTradeoff ge={ge} /> : x.id === "fresh" ? <FreshResults fs={fs} /> : undefined}>
           {details[x.id]}
         </TestCard>
       ))}

@@ -16,6 +16,8 @@ import { topicsTestResults } from "@/server/services/topics-test";
 import { postGateResults } from "@/server/services/post-gate";
 import { gateEmailResults } from "@/server/services/gate-email";
 import { firstCardsTest } from "@/server/services/first-cards";
+import { freshStats } from "@/server/services/fresh-stats";
+import { freshSummary } from "./fresh-test";
 import { GATE_EMAIL_ARMS, GATE_EMAIL_CONTROL, armAfter, armEmailRequired, armLabel, type GateEmailArm, type GateEmailArmStats, type TradeoffRow } from "@/server/services/gate-email-rules";
 import { TOPICS_ARM_LABELS } from "@/server/services/topics-test-rules";
 import { testBadge, type TestArm, type TestBadge } from "@/server/services/brain-top-rules";
@@ -40,7 +42,7 @@ export type TestSummary = {
 };
 
 export async function loadTests(view: BrainView, days: number) {
-  const [gt, ab, pb, pk, wb, tp, pg, ge, fc] = await Promise.all([
+  const [gt, ab, pb, pk, wb, tp, pg, ge, fc, fs] = await Promise.all([
     gateTestResults(days),
     aboutStats(view, days),
     profileBarStats(view, days),
@@ -50,8 +52,9 @@ export async function loadTests(view: BrainView, days: number) {
     postGateResults(),
     gateEmailResults(),
     firstCardsTest(view),
+    freshStats(view),
   ]);
-  return { gt, ab, pb, pk, wb, tp, pg, ge, fc, summaries: summarize({ gt, ab, pb, pk, wb, tp, pg, ge, fc }) };
+  return { gt, ab, pb, pk, wb, tp, pg, ge, fc, fs, summaries: summarize({ gt, ab, pb, pk, wb, tp, pg, ge, fc, fs }) };
 }
 
 type Loaded = {
@@ -64,6 +67,7 @@ type Loaded = {
   pg: Awaited<ReturnType<typeof postGateResults>>;
   ge: Awaited<ReturnType<typeof gateEmailResults>>;
   fc: Awaited<ReturnType<typeof firstCardsTest>>;
+  fs: Awaited<ReturnType<typeof freshStats>>;
 };
 
 const per = (a: { visitors: number; votes: number }) => (a.visitors ? a.votes / a.visitors : null);
@@ -71,8 +75,8 @@ const lift = (base: number | null, test: number | null) => (base == null || test
 const pct1 = (v: number) => `${(100 * v).toFixed(1)}%`;
 const two = (v: number) => v.toFixed(2);
 
-function summarize({ gt, ab, pb, pk, wb, tp, pg, ge, fc }: Loaded): TestSummary[] {
-  const out: TestSummary[] = [];
+function summarize({ gt, ab, pb, pk, wb, tp, pg, ge, fc, fs }: Loaded): TestSummary[] {
+  const out: TestSummary[] = [freshSummary(fs)];
   // First cards (Shimon, Dec 2 2026): engine vs the engagement holdout, new guest browsers since firstCardsFrom.
   const share = (g: { visitors: number; voted: number }) => (g.visitors ? g.voted / g.visitors : null);
   const fArms: TestArm[] = [

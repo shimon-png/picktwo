@@ -31,6 +31,7 @@ import { RollCard } from "./RollCard";
 import { isRollMilestone, ROLL_KEY } from "@/lib/streak";
 import { PhotoFlag } from "./PhotoFlag";
 import { ResultBars } from "./ResultBars";
+import { EarlyNote } from "./EarlyNote";
 import { rescueIndex } from "@/server/services/ranking";
 import { cardKind, contentHash, currentSessionId, logEvent } from "@/lib/events";
 import { MIX, TOPIC_COOKIE, pickerDue, streakTopic, topicGate, topicLabel, type DeckTopic, type TopicId } from "@/lib/topics";
@@ -284,6 +285,7 @@ export function SwipeDeck({
       arm: card.arm ?? null,
       opener: !!card.opener,
       first: !!card.firstPick,
+      freshBoost: !!card.freshBoost,
       rescue: rescued.current === card.id,
       topic: card.topic ?? null,
       ...(topics ? { deckTopic: topicRef.current } : {}),
@@ -1005,6 +1007,9 @@ export function SwipeDeck({
                       onUnlock={(q) => setAbout({ id: q })}
                       onPhoto={!!(s === "A" ? card.imageA : card.imageB)}
                     />
+                  )}
+                  {winner === s && result && (
+                    <EarlyNote total={result.total} fresh={card.fresh} labelA={card.labelA} labelB={card.labelB} onPhoto={!!(s === "A" ? card.imageA : card.imageB)} />
                   )}
                 </OptionFace>
                 {grab?.side === s && (

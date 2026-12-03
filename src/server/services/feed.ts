@@ -13,6 +13,7 @@ import { friendIds, hydrateCards, type BattleCard } from "./battles";
 import { isAnon } from "@/lib/anon";
 import { matchesTarget } from "./targeting";
 import { isHumanBattle } from "@/lib/auto-seed";
+import { freshBoostPick, isFreshOn, placeFresh } from "@/lib/fresh";
 import { activeMindTopic } from "./mind";
 import { mindFactor } from "@/lib/mind";
 import { MIX, countTopics, topicOf, type DeckTopic, type TopicId } from "@/lib/topics";
@@ -227,6 +228,25 @@ export async function getDeck(
       openerId = best.x.row.b.id;
     }
   }
+  // Fresh battles test (Shimon, Dec 3 2026; lib/fresh.ts): a real person's battle in its first hour with few votes goes
+  // right after the featured / first cards, for everyone. Battles in the 20% holdout never get it.
+  const freshIds = new Set<string>();
+  if (economy.freshOn > 0 && economy.freshBoostSlots > 0) {
+    const boosted = freshBoostPick(
+      scored.filter((x) => !x.featured && !firstIds.has(x.row.b.id) && x.row.b.id !== openerId).map((x) => ({
+        x,
+        id: x.row.b.id,
+        human: x.human,
+        on: isFreshOn(x.row.b.tags),
+        createdAt: x.row.b.createdAt,
+        votes: x.row.b.votesA + x.row.b.votesB,
+      })),
+      { now, hours: economy.freshBoostHours, maxVotes: economy.freshBoostVotes, slots: economy.freshBoostSlots },
+    );
+    for (const c of boosted) freshIds.add(c.id);
+    const keep = picked.filter((p) => p.featured || firstIds.has(p.row.b.id) || p.row.b.id === openerId).length;
+    picked = placeFresh(picked, boosted.map((c) => c.x), keep, limit);
+  }
   const cards = await hydrateCards(picked.map((p) => p.row));
   const items = cards.map((c, i) => ({
     ...c,
@@ -237,6 +257,7 @@ export async function getDeck(
     ...(picked[i].human ? { human: true } : {}),
     ...(openerId === picked[i].row.b.id ? { opener: true } : {}),
     ...(firstIds.has(picked[i].row.b.id) ? { firstPick: true } : {}),
+    ...(freshIds.has(picked[i].row.b.id) ? { freshBoost: true } : {}),
     ...(wantFirstRates ? { firstRate: Math.round(picked[i].firstRate * 1000) / 1000, heroRate: Math.round(picked[i].heroRate * 1000) / 1000 } : {}),
     ...(wantRates ? { pickRate: Math.round(pickRate(decisions.get(picked[i].row.b.id)?.votes ?? 0, decisions.get(picked[i].row.b.id)?.skips ?? 0, avgPick) * 1000) / 1000 } : {}),
     ...(opts.debug ? { debug: { priorityFactor: picked[i].pf, openLoops: picked[i].openLoops } } : {}),

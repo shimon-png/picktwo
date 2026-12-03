@@ -8,6 +8,7 @@ import { ApiError, api, setPP, toast } from "@/lib/client";
 import { markDone } from "@/lib/seen";
 import { SignupGate } from "@/components/auth/SignupGate";
 import { ResultBars } from "./ResultBars";
+import { EarlyNote } from "./EarlyNote";
 import { AboutCard, type AboutCardPayload } from "./AboutCard";
 import { ExpertBadge } from "@/components/ui/ExpertBadge";
 import { Scores } from "./Scores";
@@ -310,14 +311,15 @@ export function BattleClient({ initial, signedIn, shareUrl, source = "link" }: {
               onUnlock={(q) => setAboutCard({ id: q })}
               onPhoto={false}
             />
+            <EarlyNote total={res.total} fresh={v.fresh} labelA={A.label} labelB={B.label} />
+          </div>
+        ) : res && res.total > 0 ? (
+          <div className="mt-3">
+            <Scores everyone={res} experts={v.expertResults} labelA={A.label} labelB={B.label} />
+            <EarlyNote total={res.total} fresh={v.isOpen ? v.fresh : null} labelA={A.label} labelB={B.label} owner={v.isOwner || !!v.askerThreadId} />
           </div>
         ) : (
-          res &&
-          res.total > 0 && (
-            <div className="mt-3">
-              <Scores everyone={res} experts={v.expertResults} labelA={A.label} labelB={B.label} />
-            </div>
-          )
+          res && v.isOpen && (v.isOwner || !!v.askerThreadId) && <EarlyNote total={0} fresh={v.fresh} labelA={A.label} labelB={B.label} owner />
         )}
         {aboutCard && (
           <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink/40 p-3 md:items-center" onClick={() => setAboutCard(null)}>

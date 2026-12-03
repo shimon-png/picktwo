@@ -3,6 +3,8 @@ import { resultsPublic } from "@/lib/seo";
 import { PICKBOT_HANDLE, PICKBOT_NAME } from "@/lib/pickbot";
 import { ANON_NAME, isAnon } from "@/lib/anon";
 import { tagBattle } from "./tagging";
+import { freshInfo, predictBattle } from "./fresh";
+import { freshArm, isFreshOn, type FreshInfo } from "@/lib/fresh";
 import { and, desc, eq, inArray, isNotNull, lt, sql, notInArray, or } from "drizzle-orm";
 import { db, type DbOrTx } from "../db";
 import {
@@ -91,6 +93,8 @@ export async function createBattle(actor: User, input: CreateBattleInput, opts: 
   const hours = clampBattleHours(input.deadlineHours, economy.maxBattleHours);
   const deadline = new Date(Date.now() + hours * 3600_000);
 
+  // A real person's question (same rule as `isHumanBattle`): has an email, a guest's wall post, or a Pickbot crowd question.
+  const realPost = !!user.email || !!user.guestDeviceId || !!opts.pickbot;
   const result = await db.transaction(async (tx) => {
     let slug = createSlug();
     for (let i = 0; i < 3; i++) {
@@ -106,11 +110,11 @@ export async function createBattle(actor: User, input: CreateBattleInput, opts: 
         title: input.title,
         context: input.context || null,
         categoryId: DEFAULT_CATEGORY_ID,
-        tags: opts.pickbot
-          ? { ...cleanTags(input.tags), pickbot: true }
-          : input.anonymous
-            ? { ...cleanTags(input.tags), anon: true }
-            : cleanTags(input.tags),
+        tags: {
+          ...(opts.pickbot ? { ...cleanTags(input.tags), pickbot: true } : input.anonymous ? { ...cleanTags(input.tags), anon: true } : cleanTags(input.tags)),
+          // Fresh battles test (lib/fresh.ts): a real person's battle gets its group once, here.
+          ...(realPost && economy.freshOn > 0 ? { fresh: { arm: freshArm(slug, economy.freshHoldoutPct) } } : {}),
+        },
         // An anonymous battle can't be friends-only: that would tell your friends it's yours.
         visibility: input.anonymous && input.visibility === "FRIENDS" ? "PUBLIC" : input.visibility,
         status: screen.verdict === "review" ? "HIDDEN" : "OPEN",
@@ -165,9 +169,11 @@ export async function createBattle(actor: User, input: CreateBattleInput, opts: 
   try {
     after(() => tagBattle(newId));
     after(() => notifyTeamBattle(newId, how));
+    if (isFreshOn(result.battle.tags) && economy.freshPredict > 0) after(() => predictBattle(newId));
   } catch {
     void tagBattle(newId); // outside a request (scripts, tests)
     void notifyTeamBattle(newId, how);
+    if (isFreshOn(result.battle.tags) && economy.freshPredict > 0) void predictBattle(newId);
   }
   if (screen.verdict === "review") await recordAutoHold(result.battle.id, result.battle.title, result.battle.slug, screen.reasons);
   const openLoops = await countOpenLoops(user.id, economy);
@@ -363,7 +369,9 @@ export async function getBattleView(slug: string, viewer: { user: User | null; d
     context: b.context,
     // Brain tags and auto-seed notes are internal data, never sent to the browser.
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    tags: (({ brain: _brain, seed: _seed, ...pub }) => pub)(b.tags ?? {}),
+    tags: (({ brain: _brain, seed: _seed, fresh: _fresh, prediction: _prediction, ...pub }) => pub)(b.tags ?? {}),
+    /** Fresh battles test (lib/fresh.ts): early-state target + AI guess while the count is low ("on" group only). */
+    fresh: freshInfo(b.tags, economy.freshOn > 0 ? economy.freshTarget : 0),
     visibility: b.visibility,
     status: b.status,
     isOpen,
@@ -609,6 +617,10 @@ export type BattleCard = {
   opener?: boolean;
   /** One of the first cards for someone new (feed only; services/first-cards-rules.ts). */
   firstPick?: boolean;
+  /** Fresh battles test (lib/fresh.ts): early-state target + AI guess, only for battles in the "on" group. */
+  fresh: FreshInfo | null;
+  /** Fresh battles: this card got the new-battle deck boost (feed only). */
+  freshBoost?: boolean;
 };
 
 export async function battleCards(where: ReturnType<typeof and>, limit = 20): Promise<BattleCard[]> {
@@ -689,6 +701,7 @@ export async function hydrateCards(
       expert: experts.get(b.id) ?? null,
       kidAgeTags: b.tags?.target?.kidAges ?? b.tags?.kidAge ?? [],
       outcome: oChosen ? { chosen: oChosen, thumb: oThumb, note: oNote } : null,
+      fresh: freshInfo(b.tags, economy.freshOn > 0 ? economy.freshTarget : 0),
     };
   });
 }
