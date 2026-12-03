@@ -143,10 +143,15 @@ export async function gateEmailResults() {
       SELECT a.unit_id, a.arm, a.created_at FROM experiment_assignment a
       WHERE a.experiment = ${GATE_EMAIL_EXPERIMENT} AND ${notAdmin(sql.raw("a.unit_id"))}
       UNION ALL
-      -- Baseline: browsers first seen in the 24 hours before the start (the clean day), counted the same way.
+      -- Baseline: browsers first seen in the 24 hours before the start (the clean day), counted the same way. The test
+      -- only puts people in when they reach voting (a vote, the Vote page or the quick post form; postGateCheck,
+      -- mustPost), so the baseline needs the same: a browser that only saw the homepage (or a crawler) is left out.
       SELECT d.id, 'baseline', d.created_at FROM device d
       WHERE ${start ? sql`true` : sql`false`} AND d.created_at >= ${baseFromIso} AND d.created_at < ${startIso}
         AND d.id NOT LIKE 'seedvote_%' AND (d.user_id IS NULL OR ${notAdmin(sql.raw("d.user_id"))})
+        AND (EXISTS (SELECT 1 FROM vote v WHERE v.device_id = d.id AND COALESCE(v.source, '') <> 'seed')
+          OR EXISTS (SELECT 1 FROM analytics_event g WHERE g.device_id = d.id AND g.name = 'page_view'
+            AND (g.props->>'path' = '/vote' OR g.props->>'path' LIKE '/post/quick%')))
     ),
     p AS (
       SELECT x.unit_id, x.arm, x.created_at,
@@ -158,7 +163,8 @@ export async function gateEmailResults() {
     SELECT p.arm,
       (SELECT count(*)::int FROM vote v WHERE NOT v.flagged AND COALESCE(v.source, '') <> 'seed'
         AND (v.user_id = p.acct OR (p.did IS NOT NULL AND v.device_id = p.did))) AS votes,
-      (SELECT count(*)::int FROM analytics_event r WHERE r.name = 'session_start' AND r.created_at >= p.created_at
+      -- Every visit, like votes (the group is saved mid-visit, so counting from then would miss the first one).
+      (SELECT count(*)::int FROM analytics_event r WHERE r.name = 'session_start'
         AND (r.user_id = p.acct OR r.device_id = p.did)) AS visits,
       EXISTS (SELECT 1 FROM analytics_event g WHERE g.name = 'post_gate_shown' AND (g.user_id = p.acct OR g.device_id = p.did)) AS saw_wall,
       (EXISTS (SELECT 1 FROM battle b WHERE b.author_id = p.acct AND b.created_at >= p.created_at)
