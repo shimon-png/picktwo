@@ -422,7 +422,7 @@ export function gateEmailSummary(ge: Loaded["ge"]): TestSummary {
       : ge.startsAt
         ? `Starts by itself ${nyStamp(ge.startsAt)} ET (gateEmailTestFrom in Config); nothing changes before then`
         : "Off (gateEmailTestFrom = 0)",
-    metric: "votes, battles and sign-ups together (headline number: votes per person)",
+    metric: "votes, battles and sign-ups together (headline number: votes per visitor)",
     fmt: two,
     arms,
     lift: lift(arms[0].value, vpp(ge.arms[best])),
@@ -441,8 +441,11 @@ export function GateEmailDetails({ ge }: { ge: Loaded["ge"] }) {
     ...GATE_EMAIL_ARMS.map((a) => ({ key: a, label: armLabel(a), s: ge.arms[a], vs: ge.vs[a] })),
   ];
   const rows: [string, (c: (typeof cols)[number]) => string][] = [
-    ["People", (c) => c.s.people.toLocaleString()],
-    ["Votes per person", (c) => (c.s.people ? (c.s.votes / c.s.people).toFixed(2) : "\u2014") + pTag(c.vs?.pVotes ?? null)],
+    ["Visitors", (c) => c.s.people.toLocaleString()],
+    ["Visits", (c) => c.s.visits.toLocaleString()],
+    ["Votes per visitor", (c) => (c.s.people ? (c.s.votes / c.s.people).toFixed(2) : "\u2014") + pTag(c.vs?.pVotes ?? null)],
+    ["Voted at least once", (c) => share(c.s.voters, c.s.people)],
+    ["Votes per voter", (c) => (c.s.voters ? (c.s.votes / c.s.voters).toFixed(2) : "\u2014")],
     ["Saw the post wall", (c) => share(c.s.sawWall, c.s.people)],
     ["Posted a question (ask rate)", (c) => share(c.s.posted, c.s.people) + pTag(c.vs?.pPosted ?? null)],
     ["Battles posted per 100 people", (c) => (c.s.people ? ((100 * c.s.battles) / c.s.people).toFixed(1) : "\u2014")],
@@ -461,7 +464,7 @@ export function GateEmailDetails({ ge }: { ge: Loaded["ge"] }) {
         {`Each new person (account, else browser; a guest keeps their group on sign-up) gets one of six groups at random, saved in experiment_assignment (gate_email_v1). Only people first seen from the start join; everyone earlier keeps today's experience. p-values compare each group with "Wall after 2 \u00b7 email optional" (\u2713 = real difference). Baseline = browsers first seen in the 24 hours before the start, counted the same way. Whole test, not the page window.`}
       </p>
       <p className="text-xs text-zinc-500">
-        {`How long until we can tell (95% confidence, 80% power, ~${Math.round(ge.perDay)} new people a day split six ways): a 25% change in votes per person needs ~${pw.votes.need?.toLocaleString() ?? "?"} people per group, ${daysTxt(pw.votes.days)}; a 50% change in the ask rate (now ${(100 * pw.posted.rate).toFixed(1)}%) needs ~${pw.posted.need?.toLocaleString() ?? "?"} per group, ${daysTxt(pw.posted.days)}; a 50% change in the email rate (now ${(100 * pw.email.rate).toFixed(1)}%) needs ~${pw.email.need?.toLocaleString() ?? "?"} per group, ${daysTxt(pw.email.days)}. Smaller differences take longer.`}
+        {`How long until we can tell (95% confidence, 80% power, ~${Math.round(ge.perDay)} new people a day split six ways): a 25% change in votes per visitor needs ~${pw.votes.need?.toLocaleString() ?? "?"} people per group, ${daysTxt(pw.votes.days)}; a 50% change in the ask rate (now ${(100 * pw.posted.rate).toFixed(1)}%) needs ~${pw.posted.need?.toLocaleString() ?? "?"} per group, ${daysTxt(pw.posted.days)}; a 50% change in the email rate (now ${(100 * pw.email.rate).toFixed(1)}%) needs ~${pw.email.need?.toLocaleString() ?? "?"} per group, ${daysTxt(pw.email.days)}. Smaller differences take longer.`}
       </p>
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
@@ -527,7 +530,7 @@ export function GateEmailTradeoff({ ge }: { ge: Loaded["ge"] }) {
         <table className="w-full text-sm">
           <thead>
             <tr className="text-left text-xs text-zinc-500">
-              {["Group", "People", "Votes / person", "Battles / 100 people", "Signed up", ""].map((h) => (
+              {["Group", "Visitors", "Visits", "Votes / visitor", "Votes / voter", "Battles / 100 people", "Signed up", ""].map((h) => (
                 <th key={h} className="py-1 pr-3 font-normal">
                   {h}
                 </th>
@@ -542,9 +545,14 @@ export function GateEmailTradeoff({ ge }: { ge: Loaded["ge"] }) {
                   {r.key === GATE_EMAIL_CONTROL && <span className="ml-1 text-[11px] text-zinc-500">(control)</span>}
                 </td>
                 <td className="py-1.5 pr-3 tabular-nums">{r.people.toLocaleString()}</td>
+                <td className="py-1.5 pr-3 tabular-nums">{r.visits.toLocaleString()}</td>
                 <td className="whitespace-nowrap py-1.5 pr-3 tabular-nums">
                   {r.votesPer == null ? "\u2014" : r.votesPer.toFixed(1)}
                   {delta(r.vsControl.votes)}
+                </td>
+                <td className="whitespace-nowrap py-1.5 pr-3 tabular-nums">
+                  {r.votesPerVoter == null ? "\u2014" : r.votesPerVoter.toFixed(1)}
+                  {delta(r.vsControl.voterVotes)}
                 </td>
                 <td className="whitespace-nowrap py-1.5 pr-3 tabular-nums">
                   {r.battlesPer100 == null ? "\u2014" : r.battlesPer100.toFixed(1)}
@@ -562,11 +570,11 @@ export function GateEmailTradeoff({ ge }: { ge: Loaded["ge"] }) {
           </tbody>
         </table>
       </div>
-      <svg viewBox={`0 0 ${W} ${H}`} className="w-full max-w-md" role="img" aria-label="Votes per person against battles per 100 people; dot size is the sign-up rate">
+      <svg viewBox={`0 0 ${W} ${H}`} className="w-full max-w-md" role="img" aria-label="Votes per visitor against battles per 100 people; dot size is the sign-up rate">
         <line x1={pad} y1={H - pad + 6} x2={W - 6} y2={H - pad + 6} stroke="currentColor" strokeOpacity={0.2} />
         <line x1={pad} y1={8} x2={pad} y2={H - pad + 6} stroke="currentColor" strokeOpacity={0.2} />
         <text x={(W + pad) / 2} y={H - 4} textAnchor="middle" fontSize={10} fill="currentColor" opacity={0.6}>
-          Votes per person →
+          Votes per visitor →
         </text>
         <text x={10} y={(H - pad) / 2} textAnchor="middle" fontSize={10} fill="currentColor" opacity={0.6} transform={`rotate(-90 10 ${(H - pad) / 2})`}>
           Battles / 100 people →
@@ -595,7 +603,7 @@ export function GateEmailTradeoff({ ge }: { ge: Loaded["ge"] }) {
         })}
       </svg>
       <p className="text-xs text-zinc-500">
-        Each group: votes per person, battles posted per 100 people and the share who signed up, with the change against the control group (wall after 2 · email optional). In the chart, further right = more votes, higher = more battles, bigger dot = more sign-ups; blue = email optional, pink = email required; the number is how many votes before the wall. A green ring / &ldquo;Best trade-off&rdquo; = no other group beats it on votes, battles and sign-ups all at once. With few people per group these move a lot; p-values are under Show details.
+        Each group: visitors (everyone in it) and their visits; votes per visitor (all votes ÷ everyone in the group, voted or not) and votes per voter (÷ only those who voted at least once, so it shows how much voters vote, apart from how many visitors start); battles posted per 100 people and the share who signed up, with the change against the control group (wall after 2 · email optional). In the chart, further right = more votes, higher = more battles, bigger dot = more sign-ups; blue = email optional, pink = email required; the number is how many votes before the wall. A green ring / &ldquo;Best trade-off&rdquo; = no other group beats it on votes, battles and sign-ups all at once. With few people per group these move a lot; p-values are under Show details.
       </p>
     </div>
   );

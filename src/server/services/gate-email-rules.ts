@@ -100,6 +100,8 @@ export function emailLockDecision(a: { arm: GateEmailArm | null; signedIn: boole
 export type GateEmailPerson = {
   arm: GateEmailArm | "baseline";
   votes: number;
+  /** Visits (session starts) since joining. */
+  visits?: number;
   /** Saw the "post a question" wall. */
   sawWall: boolean;
   posted: boolean;
@@ -115,7 +117,12 @@ export type GateEmailPerson = {
 };
 
 export type GateEmailArmStats = {
+  /** Everyone in the group (visitors). */
   people: number;
+  /** Visits (session starts) by those people. */
+  visits: number;
+  /** People with at least one vote. */
+  voters: number;
   votes: number;
   sawWall: number;
   posted: number;
@@ -132,6 +139,8 @@ export type GateEmailArmStats = {
 export function armStats(people: GateEmailPerson[]): GateEmailArmStats {
   return {
     people: people.length,
+    visits: people.reduce((t, p) => t + (p.visits ?? 0), 0),
+    voters: people.filter((p) => p.votes > 0).length,
     votes: people.reduce((t, p) => t + p.votes, 0),
     sawWall: people.filter((p) => p.sawWall).length,
     posted: people.filter((p) => p.posted).length,
@@ -184,14 +193,19 @@ export function daysNeeded(need: number | null, perDay: number, groups = GATE_EM
 /** One group on the votes × battles × sign-ups trade-off. Rates are per person in the group. */
 export type TradeoffRow = {
   key: GateEmailArm | "baseline";
+  /** Visitors: everyone in the group. */
   people: number;
+  visits: number;
+  /** Votes per visitor (everyone in the group, voted or not). */
   votesPer: number | null;
+  /** Votes per voter (only people who voted at least once). */
+  votesPerVoter: number | null;
   /** Battles posted per 100 people. */
   battlesPer100: number | null;
   /** Share who signed up (gave an email and finished sign-up). */
   signupRate: number | null;
   /** Change vs the control group (wall after 2 · email optional), as a fraction; null for control/baseline or no data. */
-  vsControl: { votes: number | null; battles: number | null; signups: number | null };
+  vsControl: { votes: number | null; voterVotes: number | null; battles: number | null; signups: number | null };
   /** No other group beats it on all three at once (only among groups with people). */
   frontier: boolean;
 };
@@ -203,7 +217,9 @@ export type TradeoffRow = {
 export function tradeoff(arms: Record<GateEmailArm, GateEmailArmStats>, baseline?: GateEmailArmStats): TradeoffRow[] {
   const base = (s: GateEmailArmStats) => ({
     people: s.people,
+    visits: s.visits,
     votesPer: s.people ? s.votes / s.people : null,
+    votesPerVoter: s.voters ? s.votes / s.voters : null,
     battlesPer100: s.people ? (100 * s.battles) / s.people : null,
     signupRate: s.people ? s.signedUp / s.people : null,
   });
@@ -216,8 +232,8 @@ export function tradeoff(arms: Record<GateEmailArm, GateEmailArmStats>, baseline
       ...r,
       vsControl:
         a === GATE_EMAIL_CONTROL
-          ? { votes: null, battles: null, signups: null }
-          : { votes: rel(r.votesPer, c.votesPer), battles: rel(r.battlesPer100, c.battlesPer100), signups: rel(r.signupRate, c.signupRate) },
+          ? { votes: null, voterVotes: null, battles: null, signups: null }
+          : { votes: rel(r.votesPer, c.votesPer), voterVotes: rel(r.votesPerVoter, c.votesPerVoter), battles: rel(r.battlesPer100, c.battlesPer100), signups: rel(r.signupRate, c.signupRate) },
       frontier: false,
     } as TradeoffRow;
   });
@@ -231,5 +247,5 @@ export function tradeoff(arms: Record<GateEmailArm, GateEmailArmStats>, baseline
       return w.every((x, i) => x >= v[i]) && w.some((x, i) => x > v[i]);
     });
   }
-  return baseline ? [{ key: "baseline", ...base(baseline), vsControl: { votes: null, battles: null, signups: null }, frontier: false }, ...rows] : rows;
+  return baseline ? [{ key: "baseline", ...base(baseline), vsControl: { votes: null, voterVotes: null, battles: null, signups: null }, frontier: false }, ...rows] : rows;
 }
