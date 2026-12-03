@@ -47,4 +47,14 @@ describe("retention cohorts", () => {
     const creators = retentionCurve(cohorts, "creators", today, 5);
     expect(creators[2]).toMatchObject({ people: 1, retained: 1, pct: 1 });
   });
+
+  it("signed up is its own line; someone who posted and signed up counts in both; everyone else = neither", () => {
+    const c = retentionCohorts(rows, today, 5, new Set(["c1", "o1"]));
+    const dec1 = c.filter((x) => x.day === "2026-12-01");
+    expect(dec1.map((x) => x.segment)).toEqual(["creators", "signedUp", "others"]);
+    expect(dec1.find((x) => x.segment === "creators")!.size).toBe(1);
+    expect(dec1.find((x) => x.segment === "signedUp")!.size).toBe(2); // c1 (also a creator) + o1
+    expect(dec1.find((x) => x.segment === "others")!.size).toBe(1); // o2 only
+    expect(retentionCurve(c, "signedUp", today, 5)[1]).toMatchObject({ people: 2, retained: 2, pct: 1 });
+  });
 });

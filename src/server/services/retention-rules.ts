@@ -2,11 +2,14 @@
  * Retention curves (Shimon, Dec 1 2026): pure math, tested in tests/unit/retention.test.ts.
  * A cohort = everyone whose first day using the product (visited, voted, posted or asked Pickbot) was the same New York
  * day. Day N = N days after that first day; a person counts as retained on day N if they used the product that day.
- * Segments: creators (ever posted a real battle or asked Pickbot) vs everyone else.
+ * Segments (Shimon, Dec 3 2026: + signed up): creators (ever posted a real battle or asked Pickbot), signed up (made an
+ * account: email + finished sign-up), everyone else (neither). Creators and signed up overlap: someone who did both
+ * counts in both lines.
  */
 import { addDays, daysBetween, type DayRow } from "./creators-rules";
 
-export type Segment = "creators" | "others";
+export type Segment = "creators" | "signedUp" | "others";
+export const SEGMENT_ORDER: Segment[] = ["creators", "signedUp", "others"];
 export type Cohort = {
   day: string;
   segment: Segment;
@@ -18,7 +21,8 @@ export type CurvePoint = { n: number; retained: number; people: number; pct: num
 
 const used = (r: DayRow) => r.active || r.votes > 0 || r.posts > 0 || r.asks > 0;
 
-export function retentionCohorts(rows: DayRow[], today: string, maxN = 14): Cohort[] {
+/** `signedUp` = the people (same ids as `rows[].who`) who made an account. */
+export function retentionCohorts(rows: DayRow[], today: string, maxN = 14, signedUp: Set<string> = new Set()): Cohort[] {
   const by = new Map<string, { days: Set<string>; creator: boolean }>();
   for (const r of rows) {
     const p = by.get(r.who) ?? { days: new Set<string>(), creator: false };
@@ -27,24 +31,29 @@ export function retentionCohorts(rows: DayRow[], today: string, maxN = 14): Coho
     by.set(r.who, p);
   }
   const cohorts = new Map<string, Cohort>();
-  for (const p of by.values()) {
+  for (const [who, p] of by) {
     if (!p.days.size) continue;
     const first = [...p.days].sort()[0];
     if (first > today) continue;
-    const segment: Segment = p.creator ? "creators" : "others";
-    const key = `${first}|${segment}`;
-    let c = cohorts.get(key);
-    if (!c) {
-      const reach = Math.min(maxN, daysBetween(first, today));
-      c = { day: first, segment, size: 0, active: Array.from({ length: maxN + 1 }, (_, n) => (n <= reach ? 0 : null)) };
-      cohorts.set(key, c);
+    const segs: Segment[] = [];
+    if (p.creator) segs.push("creators");
+    if (signedUp.has(who)) segs.push("signedUp");
+    if (!segs.length) segs.push("others");
+    for (const segment of segs) {
+      const key = `${first}|${segment}`;
+      let c = cohorts.get(key);
+      if (!c) {
+        const reach = Math.min(maxN, daysBetween(first, today));
+        c = { day: first, segment, size: 0, active: Array.from({ length: maxN + 1 }, (_, n) => (n <= reach ? 0 : null)) };
+        cohorts.set(key, c);
+      }
+      c.size++;
+      c.active.forEach((v, n) => {
+        if (v !== null && p.days.has(addDays(first, n))) c.active[n] = v + 1;
+      });
     }
-    c.size++;
-    c.active.forEach((v, n) => {
-      if (v !== null && p.days.has(addDays(first, n))) c.active[n] = v + 1;
-    });
   }
-  return [...cohorts.values()].sort((a, b) => b.day.localeCompare(a.day) || a.segment.localeCompare(b.segment));
+  return [...cohorts.values()].sort((a, b) => b.day.localeCompare(a.day) || SEGMENT_ORDER.indexOf(a.segment) - SEGMENT_ORDER.indexOf(b.segment));
 }
 
 /**
