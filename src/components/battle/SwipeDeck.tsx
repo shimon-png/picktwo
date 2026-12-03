@@ -74,7 +74,7 @@ type VoteRes = { postGate?: boolean; results: { a: number; b: number; total: num
  * Either way the chosen photo grows to fill the card and shows result bars (Everyone, people like you,
  * plus Experts once expert votes exist). Results (Alex, Dec 2 2026, option 1 "Slower + hold" of 5 in
  * /mnt/project-files/previews/results-options/): they hold for RESULT_MS with a countdown bar, pressing
- * and holding the card pauses it ("Hold to keep looking"), then the next battle comes up by itself.
+ * and holding the card pauses it ("Hold to keep seeing the results"), then the next battle comes up by itself.
  */
 const AWAY_FRAC = 0.28; // drag past this share of the card width to swipe a photo away…
 const FLING_PX_MS = 0.55; // …or flick faster than this
@@ -1069,7 +1069,7 @@ function AuthorDot({ handle, image, tone }: { handle: string; image: string | nu
 }
 
 /**
- * Under a result: a countdown bar to the next battle and "Hold to keep looking" (pressing and holding the card pauses
+ * Under a result: a countdown bar to the next battle and "Hold to keep seeing the results" (pressing and holding the card pauses
  * it; Alex, Dec 2 2026). The bar is one CSS animation that pauses with the timer, so it never drifts from it.
  */
 function NextBattleIn({ total, paused, left, at }: { total: number; paused: boolean; left: () => number; at: () => number }) {
@@ -1088,10 +1088,10 @@ function NextBattleIn({ total, paused, left, at }: { total: number; paused: bool
           style={{ animation: `cp-countdown ${total}ms linear forwards`, animationPlayState: paused ? "paused" : "running" }}
         />
       </div>
-      <div className="mt-2 flex items-center justify-between text-[13px] text-zinc-500">
-        <span>{paused ? "Paused" : `Next battle in ${Math.max(1, Math.ceil(remaining / 1000))}s`}</span>
-        <span className="inline-flex items-center gap-1 font-semibold text-ink">
-          <Pause className="size-3.5" aria-hidden /> {paused ? "Let go to continue" : "Hold to keep looking"}
+      <div className="mt-2 flex items-center justify-between gap-2 text-[13px] text-zinc-500">
+        <span className="shrink-0">{paused ? "Paused" : `Next battle in ${Math.max(1, Math.ceil(remaining / 1000))}s`}</span>
+        <span className="inline-flex items-center gap-1 text-right font-semibold text-ink">
+          <Pause className="size-3.5" aria-hidden /> {paused ? "Let go to continue" : "Hold to keep seeing the results"}
         </span>
       </div>
     </div>
