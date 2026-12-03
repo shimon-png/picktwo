@@ -5,6 +5,7 @@
  */
 export const BRAIN_BLOCKS = [
   { id: "day", label: "Day by day" },
+  { id: "signupvotes", label: "Votes per sign-up, by sign-up day" },
   { id: "pageviews", label: "Page views per voter / sign-up" },
   { id: "votesperhour", label: "Votes per hour since posting" },
   { id: "focus", label: "In focus: creators" },
