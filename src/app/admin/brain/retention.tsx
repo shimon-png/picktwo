@@ -6,6 +6,8 @@ import { Rows, ShowMore } from "./ui";
 
 const SEG: Record<Segment, { label: string; color: string }> = {
   creators: { label: "Creators", color: "var(--color-b)" },
+  // Bright lavender (the qtile-5 colour), readable on the light and the night theme.
+  signedUp: { label: "Signed up", color: "#a991ff" },
   others: { label: "Everyone else", color: "var(--color-a)" },
 };
 const pct = (x: number | null, d = 0) => (x == null ? "—" : `${(100 * x).toFixed(d)}%`);
@@ -15,7 +17,8 @@ const shortDay = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("e
  * Retention curves (Shimon, Dec 1 2026), at the bottom of the Brain top screen. Each cohort = people whose first day
  * using crowdpick was the same New York day; day N = share of them who used it again N days later. Thin lines = one
  * cohort (3+ people), thick = the average (weighted by cohort size, complete days only). Creators = ever posted a real
- * battle or asked Pickbot; everyone else = every other visitor, bounced ones included.
+ * battle or asked Pickbot; signed up = made an account (Shimon, Dec 3 2026); everyone else = neither, bounced ones
+ * included. Creators and signed up overlap.
  */
 export async function RetentionCurves({ view }: { view: BrainView }) {
   const r = await retentionStats(view);
@@ -28,7 +31,8 @@ export async function RetentionCurves({ view }: { view: BrainView }) {
         <h2 className="text-[22px]">Retention curves</h2>
         <p className="text-[12px] text-zinc-500">
           Each line is the people whose first day on crowdpick was the same day: the share who used it again 1, 2, 3… days later. Pink = creators (posted a battle or asked
-          Pickbot, ever), blue = everyone else (every other visitor, bounced ones too). Thin = one starting day (3+ people), thick = the average. Day 0 is 100%.
+          Pickbot, ever), lavender = signed up (made an account), blue = everyone else (neither; every other visitor, bounced ones too). Someone who posted and
+          signed up is in both the pink and the lavender lines. Thin = one starting day (3+ people), thick = the average. Day 0 is 100%.
         </p>
       </div>
       <Legend curves={r.curves} />
@@ -101,10 +105,29 @@ function Chart({ curves, lines, maxN }: { curves: Record<Segment, CurvePoint[]>;
             </path>
           );
         })}
+        {(() => {
+          // End labels: one per line, pushed apart (at least 13px) when lines end at the same spot.
+          const ends = (Object.keys(SEG) as Segment[])
+            .map((s) => {
+              const pts = curves[s].flatMap((p) => (p.n >= 1 && p.pct != null ? [[p.n, p.pct] as [number, number]] : []));
+              const last = pts[pts.length - 1];
+              return last ? { s, lx: x(last[0]) + 8, ly: y(last[1]) + 4 } : null;
+            })
+            .filter((e): e is { s: Segment; lx: number; ly: number } => !!e)
+            .sort((p, q) => p.ly - q.ly);
+          ends.forEach((e, i) => {
+            const prev = ends[i - 1];
+            if (prev && Math.abs(prev.lx - e.lx) < 60 && e.ly - prev.ly < 13) e.ly = prev.ly + 13;
+          });
+          return ends.map((e) => (
+            <text key={`label-${e.s}`} x={e.lx} y={e.ly} className="fill-zinc-500 text-[11px]">
+              {SEG[e.s].label}
+            </text>
+          ));
+        })()}
         {(Object.keys(SEG) as Segment[]).map((s) => {
           const pts = curves[s].flatMap((p) => (p.n >= 1 && p.pct != null ? [[p.n, p.pct] as [number, number]] : []));
           if (!pts.length) return null;
-          const last = pts[pts.length - 1];
           return (
             <g key={s}>
               <path d={path(pts)} fill="none" stroke={SEG[s].color} strokeWidth={2.5} strokeLinejoin="round" strokeLinecap="round" />
@@ -115,9 +138,6 @@ function Chart({ curves, lines, maxN }: { curves: Record<Segment, CurvePoint[]>;
                   </circle>
                 ) : null,
               )}
-              <text x={x(last[0]) + 8} y={y(last[1]) + 4} className="fill-zinc-500 text-[11px]">
-                {SEG[s].label}
-              </text>
             </g>
           );
         })}
