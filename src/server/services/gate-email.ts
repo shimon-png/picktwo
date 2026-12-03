@@ -130,6 +130,7 @@ export async function gateEmailResults() {
   const rows = await db.execute<{
     arm: string;
     votes: number;
+    visits: number;
     saw_wall: boolean;
     posted: boolean;
     battles: number;
@@ -157,6 +158,8 @@ export async function gateEmailResults() {
     SELECT p.arm,
       (SELECT count(*)::int FROM vote v WHERE NOT v.flagged AND COALESCE(v.source, '') <> 'seed'
         AND (v.user_id = p.acct OR (p.did IS NOT NULL AND v.device_id = p.did))) AS votes,
+      (SELECT count(*)::int FROM analytics_event r WHERE r.name = 'session_start' AND r.created_at >= p.created_at
+        AND (r.user_id = p.acct OR r.device_id = p.did)) AS visits,
       EXISTS (SELECT 1 FROM analytics_event g WHERE g.name = 'post_gate_shown' AND (g.user_id = p.acct OR g.device_id = p.did)) AS saw_wall,
       (EXISTS (SELECT 1 FROM battle b WHERE b.author_id = p.acct AND b.created_at >= p.created_at)
         OR EXISTS (SELECT 1 FROM battle b JOIN "user" gu ON gu.id = b.author_id WHERE gu.guest_device_id = p.did)) AS posted,
@@ -174,6 +177,7 @@ export async function gateEmailResults() {
     .map((r) => ({
       arm: r.arm as GateEmailPerson["arm"],
       votes: Number(r.votes),
+      visits: Number(r.visits),
       sawWall: r.saw_wall,
       posted: r.posted,
       battles: Number(r.battles),

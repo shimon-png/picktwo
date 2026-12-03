@@ -142,4 +142,22 @@ describe("votes × battles × sign-ups trade-off", () => {
     // Empty groups are never "best".
     expect(rows.find((r) => r.key === "g2_req")!.frontier).toBe(false);
   });
+
+  it("counts visits, votes per visitor (everyone) and votes per voter (only people who voted)", () => {
+    const s = summarizeGateEmail([
+      { ...person("g2_opt", 6, 0, false), visits: 3 },
+      { ...person("g2_opt", 0, 0, false), visits: 1 },
+      { ...person("g3_opt", 4, 0, false), visits: 2 },
+      { ...person("g3_opt", 4, 0, false) },
+    ]);
+    expect(s.arms.g2_opt).toMatchObject({ people: 2, visits: 4, voters: 1, votes: 6 });
+    const rows = tradeoff(s.arms);
+    const c = rows.find((r) => r.key === "g2_opt")!;
+    const g3 = rows.find((r) => r.key === "g3_opt")!;
+    expect(c).toMatchObject({ visits: 4, votesPer: 3, votesPerVoter: 6 });
+    expect(g3).toMatchObject({ visits: 2, votesPer: 4, votesPerVoter: 4 });
+    expect(g3.vsControl.votes).toBeCloseTo(1 / 3, 5);
+    expect(g3.vsControl.voterVotes).toBeCloseTo(-1 / 3, 5);
+    expect(rows.find((r) => r.key === "g2_req")!.votesPerVoter).toBeNull();
+  });
 });
