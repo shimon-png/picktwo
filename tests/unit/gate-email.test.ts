@@ -11,6 +11,7 @@ import {
   nyStart,
   peopleForMean,
   peopleForRate,
+  openGateEmailArms,
   pickGateEmailArm,
   summarizeGateEmail,
   tradeoff,
@@ -63,6 +64,18 @@ describe("groups", () => {
     }
     for (const a of GATE_EMAIL_ARMS) expect(n[a]).toBeGreaterThan(1700);
     expect(pickGateEmailArm("abc")).toBe(pickGateEmailArm("abc"));
+  });
+  it("required-only: new people split three ways among the email-required groups", () => {
+    const open = openGateEmailArms(true);
+    expect(open).toEqual(["g2_req", "g3_req", "g4_req"]);
+    expect(openGateEmailArms(false)).toEqual(GATE_EMAIL_ARMS);
+    const n: Record<string, number> = {};
+    for (let i = 0; i < 12000; i++) {
+      const a = pickGateEmailArm(`dev_${i}`, open);
+      n[a] = (n[a] ?? 0) + 1;
+    }
+    expect(Object.keys(n).sort()).toEqual(["g2_req", "g3_req", "g4_req"]);
+    for (const a of open) expect(n[a]).toBeGreaterThan(3600);
   });
   it("e2e marker pins a group", () => {
     expect(e2eArm("e2e_gate6_g3_req_1")).toBe("g3_req");

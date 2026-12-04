@@ -252,6 +252,11 @@ export const ECONOMY_DEFAULTS = {
    * join. 0 = off.
    */
   gateEmailTestFrom: 202612012359,
+  /**
+   * 1 = new people join only the three "email required" groups (Shimon, Dec 4 2026: optional groups closed to new
+   * traffic; people already in them keep their group). 0 = all six groups again.
+   */
+  gateEmailRequiredOnly: 1,
   /** Group B: the closable sign-up dialog shows again every this many votes after the free ones. */
   softGateEvery: 5,
   /** Close the loop (docs/rules/close-the-loop-and-experts.md): longest a battle can run, in hours (5 days). */

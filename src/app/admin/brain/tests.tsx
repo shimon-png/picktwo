@@ -422,7 +422,9 @@ export function gateEmailSummary(ge: Loaded["ge"]): TestSummary {
     about:
       "Two questions at once, six equal groups. (1) When should the \u201cPost a question to continue voting\u201d wall show: after 2 votes (as today), 3 or 4? A later wall should get more votes, but might mean fewer questions posted. (2) After a guest posts, should \u201cGet an email when the results are in?\u201d stay optional (as today) or be required, with no way to close it and no more votes until they give an email? Required should get more emails, but some people may leave right there. We want the group that gets more votes and more emails without fewer questions. Only people first seen after the start join, so the day before is a clean baseline.",
     who: on
-      ? `New visitors since ${nyStamp(ge.startedAt!)} ET, 1/6 per group; admins out`
+      ? ge.requiredOnly
+        ? `New visitors since ${nyStamp(ge.startedAt!)} ET; since Dec 4 2026 new people go only to the three \u201cemail required\u201d groups (1/3 each; gateEmailRequiredOnly in Config), the optional groups keep the people already in them; admins out`
+        : `New visitors since ${nyStamp(ge.startedAt!)} ET, 1/6 per group; admins out`
       : ge.startsAt
         ? `Starts by itself ${nyStamp(ge.startsAt)} ET (gateEmailTestFrom in Config); nothing changes before then`
         : "Off (gateEmailTestFrom = 0)",

@@ -24,6 +24,7 @@ import {
   nyStart,
   peopleForMean,
   peopleForRate,
+  openGateEmailArms,
   pickGateEmailArm,
   summarizeGateEmail,
   tradeoff,
@@ -57,7 +58,7 @@ async function saved(units: string[]): Promise<{ unit: string; arm: GateEmailArm
 export async function gateEmailArm(v: Viewer, now = new Date()): Promise<GateEmailArm | null> {
   const unit = v.user?.id ?? v.deviceId;
   if (!unit || (v.user && isAdmin(v.user))) return null;
-  const { gateEmailTestFrom } = await getEconomy();
+  const { gateEmailTestFrom, gateEmailRequiredOnly } = await getEconomy();
   const start = nyStart(gateEmailTestFrom);
   const e2e = process.env.E2E_RELAX_RATE_LIMITS === "true";
   // End-to-end runs can test a marked browser before the start (the start time itself is unit-tested).
@@ -94,7 +95,7 @@ export async function gateEmailArm(v: Viewer, now = new Date()): Promise<GateEma
   }
   if (!canJoin({ firstSeen, start, now })) return null;
 
-  const arm = pickGateEmailArm(unit);
+  const arm = pickGateEmailArm(unit, openGateEmailArms(gateEmailRequiredOnly === 1));
   await db.insert(experimentAssignments).values({ experiment: GATE_EMAIL_EXPERIMENT, unitId: unit, arm }).onConflictDoNothing();
   return (await saved([unit]))?.arm ?? arm;
 }
@@ -227,6 +228,7 @@ export async function gateEmailResults() {
     vs,
     tradeoff: tradeoff(s.arms, s.baseline),
     from: e.gateEmailTestFrom,
+    requiredOnly: e.gateEmailRequiredOnly === 1,
     startedAt: start && Date.now() >= start.getTime() ? start.toISOString() : null,
     startsAt: start?.toISOString() ?? null,
     perDay,
