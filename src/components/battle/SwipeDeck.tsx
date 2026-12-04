@@ -1,6 +1,6 @@
 "use client";
 import Link from "next/link";
-import { Pause } from "lucide-react";
+import { ChevronDown, Pause } from "lucide-react";
 import { handlePostRequired, openPostGate } from "@/components/battle/PostGate";
 import { ExpertBadge } from "@/components/ui/ExpertBadge";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -254,12 +254,34 @@ export function SwipeDeck({
   const drag = useRef<{ side: Side; x: number; y: number; dx: number; moved: boolean; w: number; lx: number; lt: number; v: number; armed: boolean; end: () => void } | null>(null);
   const justDragged = useRef(false);
   const cardRef = useRef<HTMLElement>(null);
+  // A long story can push the A/B tiles below the card's fold (small phones); then a "Scroll to pick" pill shows until they're in view.
+  const optsRef = useRef<HTMLDivElement>(null);
+  const [below, setBelow] = useState<number | null>(null); // null = tiles in view; else px the pill sits above the card's bottom
+  const checkBelow = useCallback(() => {
+    const el = cardRef.current;
+    const opts = optsRef.current;
+    if (!el || !opts) return setBelow(null);
+    const card = el.getBoundingClientRect();
+    const tab = document.querySelector("[data-tabbar]")?.getBoundingClientRect();
+    const screenBottom = tab && tab.top > innerHeight / 2 ? tab.top : innerHeight;
+    const seen = Math.min(card.bottom, screenBottom);
+    setBelow(opts.getBoundingClientRect().top + 100 > seen ? Math.max(0, card.bottom - seen) : null);
+  }, []);
   const seen = useRef(new Set(initial.map((i) => i.id)));
   // Skips in a row (reset by any vote), for the skip-streak rescue; `rescued` marks the card it brought forward.
   const skipStreak = useRef(0);
   const rescued = useRef<string | null>(null);
   const card = queue[0];
   const peek = queue[1];
+  useEffect(() => {
+    checkBelow();
+    window.addEventListener("resize", checkBelow);
+    window.addEventListener("scroll", checkBelow, { passive: true });
+    return () => {
+      window.removeEventListener("resize", checkBelow);
+      window.removeEventListener("scroll", checkBelow);
+    };
+  }, [card?.id, checkBelow]);
 
   // Data brain: every card that reaches the top of the deck, in order (docs/brain/data-dictionary.md).
   const deckPos = useRef(0);
@@ -671,7 +693,7 @@ export function SwipeDeck({
   const tierLine = tier ? (tier.next ? `${tier.toNext} ⚡ to ${tier.next} priority.` : "Top priority — your battles go first.") : null;
 
   const header = (
-    <div className="sticky top-16 z-30 -mx-4 px-4 pb-3">
+    <div className="sticky top-16 z-30 -mx-4 bg-page px-4 pb-3">
       <p className="text-xs text-zinc-500" data-tour="status">
         {tierLine ?? (
           <>
@@ -916,12 +938,13 @@ export function SwipeDeck({
           ref={cardRef}
           key={card.id}
           aria-label={card.title}
-          className="deck-card animate-pop absolute inset-0 flex select-none flex-col rounded-[20px] bg-white p-4 shadow-card"
+          className="deck-card animate-pop absolute inset-0 flex select-none flex-col overflow-y-auto rounded-[20px] bg-white p-4 shadow-card"
           style={style}
           onPointerDown={countdown ? holdNext : undefined}
           onPointerUp={countdown ? releaseNext : undefined}
           onPointerCancel={countdown ? releaseNext : undefined}
           onPointerLeave={countdown ? releaseNext : undefined}
+          onScroll={checkBelow}
         >
           <div className="flex items-center gap-2 text-xs text-zinc-500">
             {card.authorHandle ? (
@@ -955,9 +978,10 @@ export function SwipeDeck({
               {card.title}
             </Link>
           </h1>
-          {card.context && <p className="mt-0.5 line-clamp-2 text-[13px] text-zinc-500">{card.context}</p>}
+          {card.context && <DeckStory key={card.id} text={card.context} onResize={checkBelow} />}
 
-          <div className="relative mt-3 min-h-0 flex-1">
+          {/* The story always shows (up to 10 lines, Alex Dec 3 2026), so the A/B tiles keep a tappable minimum height and the card scrolls if both don't fit. */}
+          <div ref={optsRef} className="relative mt-3 min-h-[180px] flex-1 shrink-0">
             {!grab && !winner && (
               <span
                 aria-hidden
@@ -1050,8 +1074,57 @@ export function SwipeDeck({
               </button>
             </div>
           )}
+          {below != null && !winner && (
+            <button
+              type="button"
+              data-nodrag
+              style={{ bottom: below + 4 }}
+              className="sticky z-30 mx-auto -mb-1 mt-2 flex shrink-0 items-center gap-1 rounded-full bg-[#7fe7ff] px-3.5 py-1.5 text-[13px] font-semibold text-[#141033] shadow-button"
+              onClick={() => optsRef.current?.scrollIntoView({ block: "center", behavior: "smooth" })}
+            >
+              <ChevronDown className="size-4 animate-bounce" aria-hidden />
+              Scroll to pick
+            </button>
+          )}
         </article>
       </div>
+    </div>
+  );
+}
+
+/**
+ * The battle's story under the title: shown in full up to 10 lines (Alex, Dec 3 2026: the story is the context and must be
+ * readable); longer ones get "More" to open the rest in place.
+ */
+function DeckStory({ text, onResize }: { text: string; onResize: () => void }) {
+  const ref = useRef<HTMLParagraphElement>(null);
+  const [open, setOpen] = useState(false);
+  const [long, setLong] = useState(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || open) return;
+    const check = () => {
+      setLong(el.scrollHeight > el.clientHeight + 1);
+      onResize();
+    };
+    check();
+    const ro = new ResizeObserver(check);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [text, open, onResize]);
+  useEffect(() => {
+    if (open) onResize();
+  }, [open, onResize]);
+  return (
+    <div className="mt-1 shrink-0">
+      <p ref={ref} className={cn("whitespace-pre-line text-[14px] leading-[1.4] text-zinc-600", !open && "line-clamp-10")}>
+        {text}
+      </p>
+      {long && !open && (
+        <button type="button" data-nodrag className="mt-0.5 text-[13px] font-semibold text-ink underline underline-offset-2" onClick={() => setOpen(true)}>
+          More
+        </button>
+      )}
     </div>
   );
 }
