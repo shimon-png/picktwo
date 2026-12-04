@@ -650,13 +650,15 @@ test("Pickbot: every profile card first → answer → ask the crowd → better 
   }
   test.skip(!p, "every account landed in the holdout");
   const page = p!;
-  // Pickbot is a full-screen chat (no tab bar); the Ask tab lives in the Vote page's tab bar.
+  // Pickbot is a full-screen chat (own header, no app header) that keeps the bottom tab bar (Alex, Dec 4 2026).
   await expect(page.getByTestId("pickbot-chat-header")).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Ask Pickbot" })).toBeAttached();
   await snap(page, "pickbot-01-ask");
   await page.getByLabel("Ask Pickbot").fill("Which dress for a winter wedding, the green or the burgundy?");
   await page.getByRole("button", { name: "Send" }).click();
   await page.waitForURL(/\/ask\/[^/]+$/);
+  await expect(page.getByRole("navigation", { name: "Main" })).toBeVisible();
 
   // Onboarding gave sex, age and ZIP; Pickbot asks every other card in the chat, with no way to skip.
   const gate = page.getByTestId("pickbot-gate");

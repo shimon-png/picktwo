@@ -54,7 +54,7 @@ export default async function AskPage({ searchParams }: { searchParams: Promise<
   const status = left != null && !isPlus(user) ? `Online · ${left} of ${e.pickbotFreePerDay} free answers left today` : "Online";
   return (
     // A chat window (Alex, Nov 29): title bar, Pickbot's greeting in bubbles, examples + message bar docked at the bottom.
-    <PickbotScreen className="-mb-28 -mt-2 flex min-h-dvh flex-col gap-4 md:-mb-12">
+    <PickbotScreen className="-mb-28 -mt-2 flex min-h-dvh flex-col gap-4 pb-[calc(3.625rem+env(safe-area-inset-bottom))] md:-mb-12 md:pb-0">
       <h1 className="sr-only">Ask Pickbot</h1>
       <ChatHeader
         back="/vote"
@@ -80,11 +80,11 @@ export default async function AskPage({ searchParams }: { searchParams: Promise<
       </div>
       <div className="flex-1" />
       {preset ? (
-        <AskComposer initialText={preset.q} preset={preset.id} dock="full" />
+        <AskComposer initialText={preset.q} preset={preset.id} dock="tabs" />
       ) : typed ? (
-        <AskComposer initialText={typed} dock="full" />
+        <AskComposer initialText={typed} dock="tabs" />
       ) : (
-        <AskComposer examples focus={sp.mine === "1"} dock="full" placeholder="Message Pickbot…" />
+        <AskComposer examples focus={sp.mine === "1"} dock="tabs" placeholder="Message Pickbot…" />
       )}
     </PickbotScreen>
   );

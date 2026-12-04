@@ -469,6 +469,8 @@ html[data-theme] .pb-light :is(.bg-white, .card, .card-ring, .input, .chip, .btn
 html[data-theme] .pb-light :is(.bg-white\/90, .bg-white\/80, .bg-white\/60) { background-color: rgb(255 255 255 / 0.9); }
 html[data-theme] .pb-light :is(.border-ink\/12, .input) { border-color: #e6e2f3; }
 html[data-theme] .pb-light .pickbot-word { color: #7c4dff; }
+/* The tab bar under Pickbot's chat stays light; the active tab in Pickbot violet (lime is for actions). */
+nav.pb-light a[aria-current="page"], html[data-theme] nav.pb-light a[aria-current="page"] { color: #7c4dff; }
 html[data-theme] .pb-light .btn-primary { background: #c6ff3d; color: #120e26; font-weight: 600; box-shadow: 0 3px 0 #8fc21c; }
 html[data-theme] .pb-light .btn-primary:disabled { box-shadow: none; }
 .pb-chip { display: inline-flex; align-items: center; gap: 0.35rem; border-radius: 9999px; border: 1.5px solid; padding: 0.45rem 0.85rem; font-size: 14px; font-weight: 600; color: #1d1a2e; transition: transform 0.1s; }
