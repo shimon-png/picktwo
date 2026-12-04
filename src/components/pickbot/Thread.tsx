@@ -4,6 +4,7 @@ import Link from "next/link";
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { Loader2, Lock, ThumbsDown, ThumbsUp, Trash2 } from "lucide-react";
 import { api, toast } from "@/lib/client";
+import { NETWORK_MESSAGE } from "@/lib/error-rules";
 import { cn, pct } from "@/lib/utils";
 import { CONFIDENCE_LABEL, partialField, type Answer, type AnswerKind } from "@/lib/pickbot";
 import type { ThreadView } from "@/server/services/pickbot";
@@ -118,8 +119,13 @@ export function PickbotThread({ initial }: { initial: ThreadView }) {
       if (meta?.error) throw new Error(meta.error.message);
       await refresh();
     } catch (e) {
-      toast((e as Error).message, "error");
-      await refresh().catch(() => {});
+      // The connection dropped mid-answer (weak signal, app in the background): the answer is usually saved
+      // on our side, so reload the thread and only show the friendly line if it's still missing (Dec 3 2026).
+      const dropped = e instanceof TypeError;
+      const after = await refresh().catch(() => null);
+      const stillMissing = !after || after.step.type === "answer";
+      if (!dropped) toast((e as Error).message, "error");
+      else if (stillMissing && document.visibilityState === "visible") toast(NETWORK_MESSAGE, "error");
     }
     setStream(null);
     started.current = false;
