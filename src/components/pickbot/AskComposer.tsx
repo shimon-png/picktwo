@@ -15,8 +15,8 @@ const EXAMPLES = [
 
 /**
  * The Pickbot text box: words, up to 4 photos. New question (no `threadId`) → opens the thread; follow-up → `onSent`.
- * `dock` pins it to the bottom of the screen like a chat app's message bar: "tabs" sits above the tab bar (/ask),
- * "full" at the very bottom (a thread, which hides the tab bar). Typing hides the tab bar, so focus drops it down.
+ * `dock` pins it to the bottom of the screen like a chat app's message bar: "tabs" sits above the tab bar (Pickbot's
+ * screens keep it, Alex Dec 4 2026), "full" at the very bottom. Typing hides the tab bar, so focus drops it down.
  */
 export function AskComposer({
   threadId,
@@ -102,7 +102,7 @@ export function AskComposer({
         className={cn(
           "space-y-2",
           dock && "sticky z-20 -mx-4 border-t border-zinc-200 bg-white px-3 pb-2.5 pt-2.5 md:bottom-0",
-          dock === "tabs" && "bottom-[calc(4rem+env(safe-area-inset-bottom))] focus-within:bottom-0",
+          dock === "tabs" && "bottom-[calc(3.625rem+env(safe-area-inset-bottom))] focus-within:bottom-0",
           dock === "full" && "bottom-0 pb-[max(0.625rem,env(safe-area-inset-bottom))]",
         )}
       >

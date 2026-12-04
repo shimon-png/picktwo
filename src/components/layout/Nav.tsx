@@ -12,6 +12,16 @@ export function isFullScreen(path: string) {
   return path.startsWith("/post") || /^\/b\/[^/]+\/report/.test(path) || path === "/ask" || path.startsWith("/ask/");
 }
 
+/** Pickbot's chat screens: full screen (own chat header, no app header) but the tab bar stays (Alex, Dec 4 2026). */
+export function isPickbotPath(path: string) {
+  return path === "/ask" || path.startsWith("/ask/");
+}
+
+/** Routes with no bottom tab bar: full-screen flows, except Pickbot's chat, which keeps it. */
+export function hidesTabBar(path: string) {
+  return isFullScreen(path) && !isPickbotPath(path);
+}
+
 /** The logged-out homepage is a landing page: no desktop sidebar. */
 export function hidesSidebar(path: string) {
   return path === "/";
@@ -69,7 +79,7 @@ function useKeyboardOpen() {
 export function Nav({ ask = false }: { ask?: boolean }) {
   const path = usePathname();
   const keyboard = useKeyboardOpen();
-  if (isFullScreen(path) || keyboard) return null;
+  if (hidesTabBar(path) || keyboard) return null;
   // "You" lives in the header (avatar, top right); the tab bar is Vote · Ask · Post · Discover (Ask = Pickbot).
   const items: { href: string; label: string; icon: typeof Layers; badge?: number; match: (p: string) => boolean }[] = [
     { href: "/vote", label: "Vote", icon: Layers, match: (p: string) => p.startsWith("/vote") || p === "/" },
@@ -84,6 +94,8 @@ export function Nav({ ask = false }: { ask?: boolean }) {
       className={cn(
         "fixed inset-x-0 bottom-0 z-40 border-t border-ink/10 bg-page/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:inset-y-0 md:left-0 md:right-auto md:w-56 md:border-r md:border-t-0 md:pt-5",
         hidesSidebar(path) && "md:hidden",
+        // Pickbot's chat is bright in every theme; its tab bar matches (Alex's bright rule).
+        isPickbotPath(path) && "pb-light border-zinc-200 bg-white/95",
       )}
     >
       <div className="mb-6 hidden px-5 md:block">

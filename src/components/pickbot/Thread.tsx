@@ -255,7 +255,7 @@ export function PickbotThread({ initial }: { initial: ThreadView }) {
       )}
 
       {(done || v.step.type === "off_topic") && v.thread.scope !== "off_topic" && (
-        <AskComposer threadId={v.thread.id} onSent={refresh} placeholder="Ask a follow-up…" dock="full" />
+        <AskComposer threadId={v.thread.id} onSent={refresh} placeholder="Ask a follow-up…" dock="tabs" />
       )}
       <div ref={bottom} />
     </div>
