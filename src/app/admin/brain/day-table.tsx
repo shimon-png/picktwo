@@ -18,7 +18,7 @@ export function DayTable({ daily, ue, listHref, days, trendsHref }: { daily: Top
         </Link>
       </div>
       <Rows
-        head={["Day", "Visitors (people)", "Visits", "Sign-ups", "Sign-up rate", "Votes", "Voters (people)", "New visitors", "Return visitors", "Visit → first vote", "Votes per voter", "Votes per visitor", "Page views", "Page views per voter", "Page views per sign-up", "Battles posted", "Used Pickbot (people)", "Break-even per visitor"]}
+        head={["Day", "Visitors (people)", "Visits", "Sign-ups", "Sign-up rate", "Votes", "Votes from people with demographics", "Voters (people)", "New visitors", "Return visitors", "Visit → first vote", "Votes per voter", "Votes per visitor", "Page views", "Page views per voter", "Page views per sign-up", "Battles posted", "Used Pickbot (people)", "Break-even per visitor"]}
         rows={rows.map((d, i) => {
           const prev = rows[i + 1] ?? daily[i + 1];
           const cell = (kind: BrainListKind, now: number, before: number | undefined) =>
@@ -36,6 +36,10 @@ export function DayTable({ daily, ue, listHref, days, trendsHref }: { daily: Top
             cell("signups", d.signups, prev?.signups),
             <Rate key="sur" now={ratio(d.signups, d.visitors)} prev={prev && ratio(prev.signups, prev.visitors)} />,
             cell("votes", d.votes, prev?.votes),
+            <span key="dv" className="whitespace-nowrap">
+              <Delta now={d.demoVotes} prev={prev?.demoVotes} />
+              {d.votes > 0 && <span className="ml-1 text-[11px] text-zinc-500">{Math.round((100 * d.demoVotes) / d.votes)}%</span>}
+            </span>,
             cell("voters", d.voters, prev?.voters),
             <Delta key="nv" now={d.newVisitors} prev={prev?.newVisitors} />,
             <Delta key="rv" now={d.returnVisitors} prev={prev?.returnVisitors} />,
@@ -53,7 +57,7 @@ export function DayTable({ daily, ue, listHref, days, trendsHref }: { daily: Top
       />
       <p className="text-xs text-zinc-500">
         New York days, newest first; the top row is today so far. Tap any number to see who or what is behind it. The small number is the change from
-        the day before. Visitors and Voters are people, so someone active on two days counts on both. Votes per voter = votes ÷ people who voted that day;
+        the day before. Visitors and Voters are people, so someone active on two days counts on both. Votes from people with demographics = that day&apos;s votes by people whose sex and age range we know now (profile or about-you card), with the share of all votes; once someone tells us, all their earlier votes count too, so past days can go up. Votes per voter = votes ÷ people who voted that day;
         votes per visitor = votes ÷ everyone who visited. Sign-up rate = sign-ups ÷ visitors that day (the small number is the change in percentage points). New visitors = people whose first visit ever was that day; Return visitors = people who visited that day and had first visited on an earlier day; Visit → first vote = the share of them who cast their first vote that same day. Page views = pages opened that day (every screen, people and guests); per voter = page views ÷ people who voted that day, per sign-up = page views ÷ sign-ups that day (— when there were none). Used Pickbot = people who asked Pickbot a question or a follow-up that day. Break-even per visitor = that day&apos;s visitors, visits, votes and sign-ups run through Unit
         economics (same prices and serving cost).
       </p>
