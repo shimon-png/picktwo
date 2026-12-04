@@ -80,6 +80,7 @@ export function Nav({ ask = false }: { ask?: boolean }) {
   return (
     <nav
       aria-label="Main"
+      data-tabbar
       className={cn(
         "fixed inset-x-0 bottom-0 z-40 border-t border-ink/10 bg-page/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:inset-y-0 md:left-0 md:right-auto md:w-56 md:border-r md:border-t-0 md:pt-5",
         hidesSidebar(path) && "md:hidden",
