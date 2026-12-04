@@ -133,7 +133,11 @@ function summarize({ gt, ab, pb, pk, wb, tp, pg, ge, fc }: Loaded): TestSummary[
     arms: gArms,
     lift: gt.signupLift,
     p: gt.signupP,
-    badge: testBadge({ on: gOn, arms: gArms, p: gt.signupP }),
+    // Shimon, Dec 4 2026: A (must sign up) won on sign-ups (1.6% vs 1.0%, p = 0.046); gateTestPct 0 = everyone gets A.
+    badge:
+      gt.pct <= 0 && gt.total.control.visitors + gt.total.soft.visitors > 0
+        ? { label: "Closed \u00b7 A rolled out to everyone", tone: "win" }
+        : testBadge({ on: gOn, arms: gArms, p: gt.signupP }),
     live: gOn,
   });
 
