@@ -414,6 +414,13 @@
       "when": 1796245557073,
       "tag": "0058_mark_fixed_dec3",
       "breakpoints": true
+    },
+    {
+      "idx": 59,
+      "version": "7",
+      "when": 1796400000000,
+      "tag": "0059_signup_gate_rollout",
+      "breakpoints": true
     }
   ]
 }

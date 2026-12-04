@@ -314,7 +314,8 @@ test("homepage hero: votes count toward the free votes, then sign-up (Alex, Nov 
   await expect(p.getByRole("dialog", { name: "Sign up to keep voting" })).toBeVisible();
 });
 
-test("sign-up gate test, group B: a closable dialog after the free votes and every few after, never blocked", async ({ browser, baseURL }) => {
+// Sign-up gate test closed Dec 4 2026 (A rolled out, gateTestPct 0), so no browser lands in B. Re-enable if it restarts.
+test.skip("sign-up gate test, group B: a closable dialog after the free votes and every few after, never blocked", async ({ browser, baseURL }) => {
   const ctx = await guestIn(browser, baseURL, "soft");
   const page = await ctx.newPage();
   await page.goto("/vote");

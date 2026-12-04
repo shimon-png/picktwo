@@ -120,7 +120,8 @@ export const ECONOMY_DEFAULTS = {
    * closable dialog and they can keep voting. Group A (control) is the hard gate. 0 = test off, everyone gets A.
    * Assignments are saved, so changing this only affects browsers seen after the change.
    */
-  gateTestPct: 50,
+  // Sign-up gate test closed Dec 4 2026: A (the wall) won on sign-ups, so everyone gets A. Above 0 restarts the test.
+  gateTestPct: 0,
   /**
    * Topics in the Vote deck A/B test (services/topics-test.ts, Alex Nov 27 2026): % of new browsers put in the
    * "topics" group (chip row, "stay on Mix or get more specific?" card, streak card, topic sign-up nudges, homepage
