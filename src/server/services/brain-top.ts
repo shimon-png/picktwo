@@ -29,7 +29,7 @@ export type TopNumbers = {
   today: string;
   signupsToday: number;
   /** Day by day for the table on the top screen, newest first (at least 16 days, more for a 30-day window). */
-  daily: { day: string; visitors: number; visits: number; signups: number; votes: number; voters: number; posts: number; pickbot: number; pageviews: number; newVisitors: number; firstVoted: number }[];
+  daily: { day: string; visitors: number; visits: number; signups: number; votes: number; voters: number; posts: number; pickbot: number; pageviews: number; newVisitors: number; returnVisitors: number; firstVoted: number }[];
   ue: Awaited<ReturnType<typeof ueBasics>>;
 };
 
@@ -39,8 +39,14 @@ export async function topNumbers(view: BrainView, days = 7): Promise<TopNumbers>
   const firstFrom = scope.cleanFrom ?? "1970-01-01T00:00:00.000Z";
   const [daily, bounce, ret, ue, asked] = await Promise.all([
     dailyNumbers(scope),
-    db.execute<{ day: string; visitors: number; bounced: number }>(sql`
-      WITH s AS (
+    db.execute<{ day: string; visitors: number; bounced: number; returning: number }>(sql`
+      WITH first_seen AS (
+        -- First day ever seen (same rule as New visitors below), to tell return visitors from new ones.
+        SELECT ${WHO_E} AS who, to_char(min((e.created_at AT TIME ZONE ${TZ})::date), 'YYYY-MM-DD') AS first
+        FROM ${EV_FROM} WHERE e.name IN ('session_start', 'page_view') AND e.created_at >= ${firstFrom} AND ${ev} AND ${WHO_E} IS NOT NULL
+        GROUP BY 1
+      ),
+      s AS (
         SELECT DISTINCT ${WHO_E} AS who, ${nyDay(sql`e.created_at`)} AS day
         FROM ${EV_FROM} WHERE e.name = 'session_start' AND e.created_at > ${since} AND ${ev} AND ${WHO_E} IS NOT NULL
       ),
@@ -55,8 +61,10 @@ export async function topNumbers(view: BrainView, days = 7): Promise<TopNumbers>
         FROM ${V_FROM} WHERE v.created_at > ${since} AND NOT v.flagged AND ${vt}
       )
       SELECT s.day, count(*)::int AS visitors,
-        count(*) FILTER (WHERE NOT (COALESCE(pv.act, false) OR COALESCE(pv.views, 0) > 1 OR vv.who IS NOT NULL))::int AS bounced
+        count(*) FILTER (WHERE NOT (COALESCE(pv.act, false) OR COALESCE(pv.views, 0) > 1 OR vv.who IS NOT NULL))::int AS bounced,
+        count(*) FILTER (WHERE fs.first < s.day)::int AS returning
       FROM s LEFT JOIN pv ON pv.who = s.who AND pv.day = s.day LEFT JOIN vv ON vv.who = s.who AND vv.day = s.day
+        LEFT JOIN first_seen fs ON fs.who = s.who
       GROUP BY 1`),
     db.execute<{ day: string; new_visitors: number; back: number; voted: number }>(sql`
       WITH a AS (
@@ -98,6 +106,7 @@ export async function topNumbers(view: BrainView, days = 7): Promise<TopNumbers>
     pickbot: askedBy.get(d.day) ?? 0,
     pageviews: Number(d.pageviews),
     newVisitors: 0,
+    returnVisitors: 0,
     firstVoted: 0,
   }));
   const bounceBy = new Map([...bounce].map((r) => [r.day, r]));
@@ -105,6 +114,7 @@ export async function topNumbers(view: BrainView, days = 7): Promise<TopNumbers>
   for (const r of rows) {
     r.newVisitors = Number(retBy.get(r.day)?.new_visitors ?? 0);
     r.firstVoted = Number(retBy.get(r.day)?.voted ?? 0);
+    r.returnVisitors = Number(bounceBy.get(r.day)?.returning ?? 0);
   }
   const be = (r: { visitors: number; visits: number; votes: number; signups: number }) =>
     r.visitors ? unitEconomics({ ...r, costPerVisitor: ue.costPerVisitor }, ue.assumptions).breakEven : null;
