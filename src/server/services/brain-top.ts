@@ -29,7 +29,7 @@ export type TopNumbers = {
   today: string;
   signupsToday: number;
   /** Day by day for the table on the top screen, newest first (at least 16 days, more for a 30-day window). */
-  daily: { day: string; visitors: number; visits: number; signups: number; votes: number; voters: number; posts: number; pickbot: number; pageviews: number; newVisitors: number; returnVisitors: number; firstVoted: number }[];
+  daily: { day: string; visitors: number; visits: number; signups: number; votes: number; voters: number; posts: number; pickbot: number; pageviews: number; newVisitors: number; returnVisitors: number; firstVoted: number; demoVotes: number }[];
   ue: Awaited<ReturnType<typeof ueBasics>>;
 };
 
@@ -37,7 +37,7 @@ export async function topNumbers(view: BrainView, days = 7): Promise<TopNumbers>
   const scope = await brainScope(view, Math.max(16, days + 1));
   const { since, ev, vt } = scope;
   const firstFrom = scope.cleanFrom ?? "1970-01-01T00:00:00.000Z";
-  const [daily, bounce, ret, ue, asked] = await Promise.all([
+  const [daily, bounce, ret, ue, asked, demo] = await Promise.all([
     dailyNumbers(scope),
     db.execute<{ day: string; visitors: number; bounced: number; returning: number }>(sql`
       WITH first_seen AS (
@@ -90,7 +90,24 @@ export async function topNumbers(view: BrainView, days = 7): Promise<TopNumbers>
       SELECT ${nyDay(sql`e.created_at`)} AS day, count(DISTINCT ${WHO_E})::int AS people
       FROM ${EV_FROM} WHERE e.name = 'pickbot_asked' AND e.created_at > ${since} AND ${ev}
       GROUP BY 1`),
+    // Votes from people whose demographics we know (Shimon, Dec 4 2026): sex AND age range, from the profile or an
+    // answered about-you card (theirs, or a browser linked to their account). Known now = every vote they ever cast
+    // counts, so earlier days fill in once someone answers.
+    db.execute<{ day: string; votes: number }>(sql`
+      WITH k AS (
+        SELECT u.id AS who, 'sex' AS q FROM "user" u WHERE u.sex IS NOT NULL
+        UNION SELECT u.id, 'age' FROM "user" u WHERE u.age_range IS NOT NULL
+        UNION SELECT COALESCE(pa.user_id, pd.user_id, pa.device_id), pa.question
+          FROM profile_answer pa LEFT JOIN device pd ON pd.id = pa.device_id
+          WHERE pa.status = 'answered' AND pa.answer IS NOT NULL AND pa.question IN ('sex', 'age')
+      ),
+      demo AS (SELECT who FROM k WHERE who IS NOT NULL GROUP BY who HAVING count(DISTINCT q) = 2)
+      SELECT ${nyDay(sql`v.created_at`)} AS day, count(*)::int AS votes
+      FROM ${V_FROM} JOIN demo ON demo.who = ${WHO_V}
+      WHERE v.created_at > ${since} AND NOT v.flagged AND ${vt}
+      GROUP BY 1`),
   ]);
+  const demoBy = new Map([...demo].map((r) => [r.day, Number(r.votes)]));
   const askedBy = new Map([...asked].map((r) => [r.day, Number(r.people)]));
 
   const now = new Date();
@@ -108,6 +125,7 @@ export async function topNumbers(view: BrainView, days = 7): Promise<TopNumbers>
     newVisitors: 0,
     returnVisitors: 0,
     firstVoted: 0,
+    demoVotes: demoBy.get(d.day) ?? 0,
   }));
   const bounceBy = new Map([...bounce].map((r) => [r.day, r]));
   const retBy = new Map([...ret].map((r) => [r.day, r]));
