@@ -17,6 +17,7 @@ import { PeopleTab } from "./tabs/people";
 import { CreatorsTab, CreatorsTop } from "./tabs/creators";
 import { RetentionCurves } from "./retention";
 import { PageViewsTrend } from "./pageviews";
+import { DemoVotesTrend } from "./demo-votes";
 import { VotesPerHour } from "./votes-per-hour";
 import { SignupVotes } from "./signup-votes";
 import { ChecksTab } from "./tabs/checks";
@@ -141,6 +142,7 @@ async function TopScreen({ days, view }: { days: number; view: BrainView }) {
           </Suspense>
         ),
         pageviews: <PageViewsTrend daily={top.daily} listHref={listHref} />,
+        demovotes: <DemoVotesTrend daily={top.daily} listHref={listHref} />,
         votesperhour: (
           <Suspense fallback={<p className="card h-[420px] p-4 text-sm text-zinc-500">Loading votes per hour…</p>}>
             <VotesPerHour view={view} />
