@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { votesPerHour } from "@/server/services/votes-per-hour-rules";
+import { rollingAvg, smoothPath, votesPerHour } from "@/server/services/votes-per-hour-rules";
 
 describe("votes per hour since posting", () => {
   const rows = [
@@ -28,5 +28,22 @@ describe("votes per hour since posting", () => {
     const d2 = lines[0];
     expect(d2.points[0]).toMatchObject({ avg: 3, battles: 1 });
     expect(d2.points[1]).toMatchObject({ avg: null, cum: null, battles: 0 });
+  });
+});
+
+describe("chart smoothing", () => {
+  it("rolling average uses only non-empty neighbours and keeps gaps", () => {
+    expect(rollingAvg([0, 9, 0, null, 3])).toEqual([4.5, 3, 4.5, null, 3]);
+    expect(rollingAvg([1, 2, 3], 0)).toEqual([1, 2, 3]);
+  });
+  it("smooth path never overshoots the points it passes through", () => {
+    const pts = [{ x: 0, y: 100 }, { x: 10, y: 0 }, { x: 20, y: 100 }, { x: 30, y: 100 }, { x: 40, y: 50 }];
+    const ys = smoothPath(pts).match(/-?\d+(\.\d+)?/g)!.map(Number).filter((_, i) => i % 2 === 1);
+    expect(Math.min(...ys)).toBeGreaterThanOrEqual(0);
+    expect(Math.max(...ys)).toBeLessThanOrEqual(100);
+  });
+  it("breaks the line at gaps", () => {
+    const d = smoothPath([{ x: 0, y: 1 }, { x: 1, y: 2 }, null, { x: 3, y: 4 }, { x: 4, y: 5 }]);
+    expect(d.match(/M/g)).toHaveLength(2);
   });
 });
