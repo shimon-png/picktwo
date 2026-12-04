@@ -132,8 +132,7 @@ export const outcomeInput = z
     thumb: z.enum(["UP", "DOWN"]).optional().nullable(),
     note: z.string().trim().max(280).optional(),
     photoUrl: imageRef,
-  })
-  .refine((v) => v.chosen === "NEITHER" || !!v.thumb, { message: "Pick 👍 or 👎", path: ["thumb"] });
+  });
 
 /** US ZIP (12345 / 12345-6789) or a general postal code (3–10 letters, digits, spaces, dashes). */
 export const ZIP_RE = /^(\d{5}(-\d{4})?|[A-Z0-9][A-Z0-9 -]{1,8}[A-Z0-9])$/;

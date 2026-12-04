@@ -29,6 +29,9 @@ export async function reportOutcome(
     throw new AppError("CONFLICT", `Wait for at least ${economy.minVotesForLoop} votes or the deadline before reporting back`);
   assertCleanText(input.note);
   const thumb = input.chosen === "NEITHER" ? null : (input.thumb ?? null);
+  // No "How did it go?" step any more (Alex, Dec 4): the winner the poster picked is the right answer
+  // unless an older client sent 👎. Stored thumb stays null so nobody is shown "went well" they didn't say.
+  const scoreThumb = input.chosen === "NEITHER" ? null : (thumb ?? "UP");
 
   const [existing] = await db.select().from(outcomes).where(eq(outcomes.battleId, b.id));
   if (existing) {
@@ -69,7 +72,7 @@ export async function reportOutcome(
       .where(and(eq(votes.battleId, b.id), isNotNull(votes.userId)));
     for (const v of voters) {
       let called = 0;
-      if (thumb === "UP" && v.side === input.chosen)
+      if (scoreThumb === "UP" && v.side === input.chosen)
         called = await awardPoints(tx, v.userId!, economy.calledItPoints, "CALLED_IT", { battleId: b.id, voteId: v.id, idemKey: `called:${v.id}` });
       await notify(tx, v.userId!, called ? "CALLED_IT" : "OUTCOME", {
         slug: b.slug,
@@ -81,7 +84,7 @@ export async function reportOutcome(
         poster: opts.pickbotAsker ? PICKBOT_NAME : isAnon(b.tags) ? ANON_NAME : user.name || user.handle,
       });
     }
-    await applyOutcomeToReputation(tx, b, input.chosen, thumb);
+    await applyOutcomeToReputation(tx, b, input.chosen, scoreThumb);
     await tx.update(users).set({ lastActiveAt: now }).where(eq(users.id, user.id));
     return { points };
   });

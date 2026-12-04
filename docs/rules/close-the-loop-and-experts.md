@@ -39,7 +39,7 @@ Known gap: a poster can delete a battle instead of reporting it, which removes i
 
 ## Rule 3: correct picks earn status
 
-A vote is a **correct pick** when it matches the poster's reported choice and the poster gave it a 👍, or when it went against the poster's choice and the poster gave it a 👎 (they picked the other one and regretted it). "Neither" or no thumb means nobody is scored.
+A vote is a **correct pick** when it matches the poster's reported choice. Closing the loop is just "Which did you pick?" (Alex, Dec 4 2026: the old required "How did it go? 👍/👎" step blocked the flow and was removed). Older outcomes reported with a 👎 still count votes against the poster's choice as correct. "Neither" means nobody is scored.
 
 | Correct picks | Status | Badge next to the name |
 | --- | --- | --- |

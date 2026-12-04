@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, Check, ImagePlus, ThumbsDown, ThumbsUp, X, Zap } from "lucide-react";
+import { ArrowLeft, Check, ImagePlus, X, Zap } from "lucide-react";
 import confetti from "canvas-confetti";
 import { api, setPP, toast, uploadImage } from "@/lib/client";
 import { cn } from "@/lib/utils";
@@ -26,7 +26,6 @@ export function ReportBackForm(props: {
   rewards: { loop: number; fast: number; note: number; noteMin: number };
 }) {
   const [chosen, setChosen] = useState<Chosen | null>(props.initial.chosen);
-  const [thumb, setThumb] = useState<"UP" | "DOWN" | null>(props.initial.thumb);
   const [note, setNote] = useState(props.initial.note);
   const [photo, setPhoto] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -34,8 +33,9 @@ export function ReportBackForm(props: {
   const total = props.votes.a + props.votes.b;
   const leader = props.votes.a >= props.votes.b ? "A" : "B";
   const leaderPct = total ? Math.round(((leader === "A" ? props.votes.a : props.votes.b) / total) * 100) : 0;
-  const needsThumb = chosen !== "NEITHER";
-  const canSubmit = !!chosen && (!needsThumb || !!thumb) && !busy && (!props.isOpen || props.eligible);
+  // Picking the winner is enough (Alex, Dec 4: no "How did it go?" step). An earlier 👍/👎 is kept on edit.
+  const thumb = chosen === props.initial.chosen ? props.initial.thumb : null;
+  const canSubmit = !!chosen && !busy && (!props.isOpen || props.eligible);
   const noteBonus = note.trim().length >= props.rewards.noteMin ? props.rewards.note : 0;
   const reward = props.eligible && !props.editing ? props.rewards.loop + (props.fastEligible ? props.rewards.fast : 0) + noteBonus : 0;
 
@@ -122,30 +122,6 @@ export function ReportBackForm(props: {
           )}
         </div>
       </section>
-
-      {needsThumb && (
-        <section className="mt-6">
-          <h2 className="mb-2.5 text-[22px]">How did it go?</h2>
-          <div className="grid grid-cols-2 gap-2">
-            {(
-              [
-                ["UP", ThumbsUp, "Went well"],
-                ["DOWN", ThumbsDown, "Not great"],
-              ] as const
-            ).map(([id, Icon, label]) => (
-              <button
-                key={id}
-                type="button"
-                onClick={() => setThumb(id)}
-                aria-pressed={thumb === id}
-                className={cn("btn !py-3 shadow-ring", thumb === id ? "bg-accent-900 text-accent ring-1 ring-accent" : "bg-white text-ink")}
-              >
-                <Icon className="size-4" aria-hidden /> {label}
-              </button>
-            ))}
-          </div>
-        </section>
-      )}
 
       <section className="mt-6">
         <label className="mb-2 flex items-center gap-1 text-[13px] text-zinc-600" htmlFor="note">

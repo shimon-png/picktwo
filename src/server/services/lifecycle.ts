@@ -94,7 +94,7 @@ export async function queueOutcomeEmails(slug: string) {
     .innerJoin(users, eq(users.id, votes.userId))
     .where(and(eq(votes.battleId, row.b.id), isNotNull(votes.userId), isNotNull(users.email)));
   for (const v of voters) {
-    const calledIt = row.o.thumb === "UP" && v.side === row.o.chosen;
+    const calledIt = row.o.thumb !== "DOWN" && row.o.chosen !== "NEITHER" && v.side === row.o.chosen;
     await queueVoterItem(v.userId!, `outcome:${row.b.id}`, {
       type: "outcome",
       data: {
@@ -270,7 +270,7 @@ async function weeklyRoundups(now: Date) {
       done.map(async (d) => {
         const l = await labels(d.b.id);
         const picked = d.o.chosen === "A" ? l.labelA : d.o.chosen === "B" ? l.labelB : "neither";
-        const called = d.o.thumb === "UP" && d.side === d.o.chosen;
+        const called = d.o.thumb !== "DOWN" && d.o.chosen !== "NEITHER" && d.side === d.o.chosen;
         return { title: d.b.title, slug: d.b.slug, sub: `They picked ${picked}${called ? " — you called it!" : ""}` };
       }),
     );
