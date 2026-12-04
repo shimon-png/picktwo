@@ -236,7 +236,8 @@ test("post → vote (anon + signed in) → close the loop → called it", async 
   // Close the loop
   await expect(poster.getByText(/Voters said Lego Art Set · 67% of 3 votes/)).toBeVisible();
   await poster.getByRole("button", { name: "Picked Lego Art Set" }).click();
-  await poster.getByRole("button", { name: /Went well/ }).click();
+  // No "How did it go?" step (Alex, Dec 4): picking the winner is enough to continue.
+  await expect(poster.getByRole("button", { name: /Went well/ })).toHaveCount(0);
   await poster.getByLabel(/Anything to add/).fill("She played with it all weekend long!");
   await snap(poster, "05-close-loop");
   await poster.getByRole("button", { name: /Share the outcome/ }).click();
@@ -1151,7 +1152,6 @@ test("closing the loop goes straight on to the next ended battle, then back to Y
 
   await poster.goto(`/b/${older}/report`);
   await poster.getByRole("button", { name: "Picked One" }).click();
-  await poster.getByRole("button", { name: "Went well" }).click();
   await poster.getByRole("button", { name: /Share the outcome/ }).click();
   await expect(poster.getByText(/1 more to close/)).toBeVisible();
   await poster.waitForURL(new RegExp(`/b/${newer}/report$`));
@@ -1159,7 +1159,6 @@ test("closing the loop goes straight on to the next ended battle, then back to Y
   await snap(poster, "loop-next");
 
   await poster.getByRole("button", { name: "Picked Two" }).click();
-  await poster.getByRole("button", { name: "Went well" }).click();
   await poster.getByRole("button", { name: /Share the outcome/ }).click();
   await poster.waitForURL(/\/you$/);
   await expect(poster.getByText(/Loop closed · picked One/)).toBeVisible();

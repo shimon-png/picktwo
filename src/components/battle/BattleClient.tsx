@@ -480,11 +480,11 @@ function OutcomeBanner({ v, leader }: { v: V; leader: "A" | "B" | null }) {
               <span className="inline-flex items-center gap-1 text-green">
                 · <ThumbsUp className="size-4" aria-hidden /> went well
               </span>
-            ) : (
+            ) : o.thumb === "DOWN" ? (
               <span className="inline-flex items-center gap-1 text-zinc-600">
                 · <ThumbsDown className="size-4" aria-hidden /> not great
               </span>
-            )}
+            ) : null}
           </>
         ) : (
           <>{poster} went with neither option</>
