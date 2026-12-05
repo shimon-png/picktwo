@@ -25,15 +25,24 @@ export const armAfter = (arm: GateEmailArm) => Number(arm.slice(1, 2));
 export const armEmailRequired = (arm: GateEmailArm) => arm.endsWith("_req");
 export const armLabel = (arm: GateEmailArm) => `Wall after ${armAfter(arm)} · email ${armEmailRequired(arm) ? "required" : "optional"}`;
 
-/** Stable, equal split: one sixth each. */
-export function pickGateEmailArm(unitId: string): GateEmailArm {
+/**
+ * Groups still open to new people. Shimon, Dec 4 2026: the "email optional" groups stopped taking new people
+ * (economy `gateEmailRequiredOnly` = 1), so newcomers split three ways among the "email required" groups; people
+ * already in an optional group keep it.
+ */
+export function openGateEmailArms(requiredOnly: boolean): readonly GateEmailArm[] {
+  return requiredOnly ? GATE_EMAIL_ARMS.filter(armEmailRequired) : GATE_EMAIL_ARMS;
+}
+
+/** Stable, equal split among `arms` (default: all six). */
+export function pickGateEmailArm(unitId: string, arms: readonly GateEmailArm[] = GATE_EMAIL_ARMS): GateEmailArm {
   // FNV alone splits similar ids unevenly six ways, so its result is mixed once more (murmur3's finaliser).
   let h = Math.floor(hashUnit(`gate6:${unitId}`) * 0x100000000) >>> 0;
   h = Math.imul(h ^ (h >>> 16), 0x85ebca6b) >>> 0;
   h = Math.imul(h ^ (h >>> 13), 0xc2b2ae35) >>> 0;
   h = (h ^ (h >>> 16)) >>> 0;
-  const i = Math.min(GATE_EMAIL_ARMS.length - 1, Math.floor((h / 0x100000000) * GATE_EMAIL_ARMS.length));
-  return GATE_EMAIL_ARMS[i];
+  const i = Math.min(arms.length - 1, Math.floor((h / 0x100000000) * arms.length));
+  return arms[i];
 }
 
 /** End-to-end runs pin a group with a marker in the browser id ("…gate6_g3_req…"); anything else stays out. */
