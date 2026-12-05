@@ -991,6 +991,20 @@ test("gate timing × email lock: wall after 4, email optional (Keep voting stays
   await ctx.close();
 });
 
+test("gate timing × email lock: no question required never shows the wall", async ({ browser, baseURL }) => {
+  // In the wall group otherwise ("postgate"), but the "No question required" test group overrides it.
+  const ctx = await guestIn(browser, baseURL, "control", { postgate: true, gate6: "no_gate" });
+  const p = await ctx.newPage();
+  await p.goto("/vote");
+  const { out } = await gate6Votes(p, 6);
+  expect(out.map((o) => o.status)).toEqual([200, 200, 200, 200, 200, 200]);
+  expect(out.some((o) => !!o.body.postGate)).toBe(false);
+  await p.goto("/vote");
+  await p.waitForTimeout(1500);
+  await expect(p.getByTestId("post-gate")).toHaveCount(0);
+  await ctx.close();
+});
+
 test("post a question to keep voting: the other half votes as usual", async ({ browser, baseURL }) => {
   const ctx = await guestIn(browser, baseURL, "control");
   const p = await ctx.newPage();

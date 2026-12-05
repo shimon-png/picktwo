@@ -108,7 +108,8 @@ export async function postGateCheck(v: Viewer, source: string | undefined): Prom
     const [posted, used] = await Promise.all([hasPosted(v), arm === "post" ? votesUsed(v) : Promise.resolve(0)]);
     const { allow: emailAllow } = emailLockDecision({ arm: test, signedIn: !!v.user, posted, exempt });
     if (arm !== "post") return { allow: true, prompt: false, emailAllow };
-    // The test's group sets when the wall shows (2, 3 or 4 votes); everyone else keeps postGateAfter.
+    // The test's group sets when the wall shows (2, 3 or 4 votes; "No question required" = 0 = never); everyone
+    // else keeps postGateAfter.
     const after = test ? armAfter(test) : e.postGateAfter;
     return { ...postGateDecision({ arm, used, after, posted, exempt }), emailAllow };
   } catch (err) {

@@ -16,7 +16,7 @@ import { topicsTestResults } from "@/server/services/topics-test";
 import { postGateResults } from "@/server/services/post-gate";
 import { gateEmailResults } from "@/server/services/gate-email";
 import { firstCardsTest } from "@/server/services/first-cards";
-import { GATE_EMAIL_ARMS, GATE_EMAIL_CONTROL, armAfter, armEmailRequired, armLabel, type GateEmailArm, type GateEmailArmStats, type TradeoffRow } from "@/server/services/gate-email-rules";
+import { GATE_EMAIL_ARMS, GATE_EMAIL_CONTROL, armAfter, armEmailRequired, armLabel, isNoGate, type GateEmailArm, type GateEmailArmStats, type TradeoffRow } from "@/server/services/gate-email-rules";
 import { TOPICS_ARM_LABELS } from "@/server/services/topics-test-rules";
 import { testBadge, type TestArm, type TestBadge } from "@/server/services/brain-top-rules";
 import type { BrainView } from "@/server/services/brain";
@@ -420,9 +420,11 @@ export function gateEmailSummary(ge: Loaded["ge"]): TestSummary {
     id: "gate-email",
     name: "Ask gate timing \u00d7 email lock",
     about:
-      "Two questions at once, six equal groups. (1) When should the \u201cPost a question to continue voting\u201d wall show: after 2 votes (as today), 3 or 4? A later wall should get more votes, but might mean fewer questions posted. (2) After a guest posts, should \u201cGet an email when the results are in?\u201d stay optional (as today) or be required, with no way to close it and no more votes until they give an email? Required should get more emails, but some people may leave right there. We want the group that gets more votes and more emails without fewer questions. Only people first seen after the start join, so the day before is a clean baseline.",
+      "\u201cNo question required\u201d (since Dec 5 2026, half of new people): no wall at all, unlimited votes like Nov 24\u201325, to weigh the extra votes against the questions the wall gets posted. Underneath, two questions at once, six groups. (1) When should the \u201cPost a question to continue voting\u201d wall show: after 2 votes (as today), 3 or 4? A later wall should get more votes, but might mean fewer questions posted. (2) After a guest posts, should \u201cGet an email when the results are in?\u201d stay optional (as today) or be required, with no way to close it and no more votes until they give an email? Required should get more emails, but some people may leave right there. We want the group that gets more votes and more emails without fewer questions. Only people first seen after the start join, so the day before is a clean baseline.",
     who: on
-      ? ge.requiredOnly
+      ? ge.noGatePct > 0
+        ? `New visitors since ${nyStamp(ge.startedAt!)} ET; since Dec 5 2026 ${ge.noGatePct}% of new people go to \u201cNo question required\u201d (gateEmailNoGatePct in Config) and the rest split among the ${ge.requiredOnly ? "three \u201cemail required\u201d wall groups (gateEmailRequiredOnly)" : "six wall groups"}; people already in a group keep it; admins out`
+        : ge.requiredOnly
         ? `New visitors since ${nyStamp(ge.startedAt!)} ET; since Dec 4 2026 new people go only to the three \u201cemail required\u201d groups (1/3 each; gateEmailRequiredOnly in Config), the optional groups keep the people already in them; admins out`
         : `New visitors since ${nyStamp(ge.startedAt!)} ET, 1/6 per group; admins out`
       : ge.startsAt
@@ -467,10 +469,10 @@ export function GateEmailDetails({ ge }: { ge: Loaded["ge"] }) {
   return (
     <>
       <p className="text-xs text-zinc-500">
-        {`Each new person (account, else browser; a guest keeps their group on sign-up) gets one of six groups at random, saved in experiment_assignment (gate_email_v1). Only people first seen from the start join; everyone earlier keeps today's experience. p-values compare each group with "Wall after 2 \u00b7 email optional" (\u2713 = real difference). Baseline = browsers first seen in the 24 hours before the start, counted the same way. Whole test, not the page window.`}
+        {`Each new person (account, else browser; a guest keeps their group on sign-up) gets a group at random (since Dec 5: ${ge.noGatePct}% \u201cNo question required\u201d, the rest among the open wall groups), saved in experiment_assignment (gate_email_v1). Only people first seen from the start join; everyone earlier keeps today's experience. p-values compare each group with "Wall after 2 \u00b7 email optional" (\u2713 = real difference). Baseline = browsers first seen in the 24 hours before the start, counted the same way. Whole test, not the page window.`}
       </p>
       <p className="text-xs text-zinc-500">
-        {`How long until we can tell (95% confidence, 80% power, ~${Math.round(ge.perDay)} new people a day split six ways): a 25% change in votes per person needs ~${pw.votes.need?.toLocaleString() ?? "?"} people per group, ${daysTxt(pw.votes.days)}; a 50% change in the ask rate (now ${(100 * pw.posted.rate).toFixed(1)}%) needs ~${pw.posted.need?.toLocaleString() ?? "?"} per group, ${daysTxt(pw.posted.days)}; a 50% change in the email rate (now ${(100 * pw.email.rate).toFixed(1)}%) needs ~${pw.email.need?.toLocaleString() ?? "?"} per group, ${daysTxt(pw.email.days)}. Smaller differences take longer.`}
+        {`How long until we can tell (95% confidence, 80% power, ~${Math.round(ge.perDay)} new people a day; rough, since the groups no longer split evenly): a 25% change in votes per person needs ~${pw.votes.need?.toLocaleString() ?? "?"} people per group, ${daysTxt(pw.votes.days)}; a 50% change in the ask rate (now ${(100 * pw.posted.rate).toFixed(1)}%) needs ~${pw.posted.need?.toLocaleString() ?? "?"} per group, ${daysTxt(pw.posted.days)}; a 50% change in the email rate (now ${(100 * pw.email.rate).toFixed(1)}%) needs ~${pw.email.need?.toLocaleString() ?? "?"} per group, ${daysTxt(pw.email.days)}. Smaller differences take longer.`}
       </p>
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
@@ -600,16 +602,16 @@ export function GateEmailTradeoff({ ge }: { ge: Loaded["ge"] }) {
           const rad = 4 + 10 * Math.sqrt((r.signupRate ?? 0) / maxS);
           return (
             <g key={a}>
-              <circle cx={cx} cy={cy} r={rad} fill={armEmailRequired(a) ? "#ff5fa2" : "#3fb6ff"} fillOpacity={0.85} stroke={r.frontier ? "#1aa64b" : "white"} strokeWidth={r.frontier ? 2.5 : 1} />
+              <circle cx={cx} cy={cy} r={rad} fill={isNoGate(a) ? "#ffd84d" : armEmailRequired(a) ? "#ff5fa2" : "#3fb6ff"} fillOpacity={0.85} stroke={r.frontier ? "#1aa64b" : "white"} strokeWidth={r.frontier ? 2.5 : 1} />
               <text x={cx} y={cy + 3.5} textAnchor="middle" fontSize={10} fontWeight={700} fill="#14112a">
-                {armAfter(a)}
+                {isNoGate(a) ? "\u221e" : armAfter(a)}
               </text>
             </g>
           );
         })}
       </svg>
       <p className="text-xs text-zinc-500">
-        Who is in a group: new people who reached voting (voted, opened the Vote page or the quick post form), not everyone who landed on the site, so these numbers run higher than Day by day, which counts every visitor that day (homepage bouncers too) and only that day’s votes. Here votes and visits are every one since they joined, over all days. Each group: people and their visits; votes per person (all votes ÷ everyone in the group, voted or not) and votes per voter (÷ only those who voted at least once, so it shows how much voters vote, apart from how many visitors start); battles posted per 100 people and the share who signed up, with the change against the control group (wall after 2 · email optional). In the chart, further right = more votes, higher = more battles, bigger dot = more sign-ups; blue = email optional, pink = email required; the number is how many votes before the wall. A green ring / &ldquo;Best trade-off&rdquo; = no other group beats it on votes, battles and sign-ups all at once. With few people per group these move a lot; p-values are under Show details.
+        Who is in a group: new people who reached voting (voted, opened the Vote page or the quick post form), not everyone who landed on the site, so these numbers run higher than Day by day, which counts every visitor that day (homepage bouncers too) and only that day’s votes. Here votes and visits are every one since they joined, over all days. Each group: people and their visits; votes per person (all votes ÷ everyone in the group, voted or not) and votes per voter (÷ only those who voted at least once, so it shows how much voters vote, apart from how many visitors start); battles posted per 100 people and the share who signed up, with the change against the control group (wall after 2 · email optional). In the chart, further right = more votes, higher = more battles, bigger dot = more sign-ups; blue = email optional, pink = email required, yellow ∞ = no question required; the number is how many votes before the wall. A green ring / &ldquo;Best trade-off&rdquo; = no other group beats it on votes, battles and sign-ups all at once. With few people per group these move a lot; p-values are under Show details.
       </p>
     </div>
   );

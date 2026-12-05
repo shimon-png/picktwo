@@ -257,6 +257,11 @@ export const ECONOMY_DEFAULTS = {
    * traffic; people already in them keep their group). 0 = all six groups again.
    */
   gateEmailRequiredOnly: 1,
+  /**
+   * Share of new people (0–100) in the "No question required" group (Shimon, Dec 5 2026): no post-a-question wall,
+   * unlimited votes like Nov 24–25. The rest go to the open wall groups (after 2/3/4). 0 = no new people in it.
+   */
+  gateEmailNoGatePct: 50,
   /** Group B: the closable sign-up dialog shows again every this many votes after the free ones. */
   softGateEvery: 5,
   /** Close the loop (docs/rules/close-the-loop-and-experts.md): longest a battle can run, in hours (5 days). */

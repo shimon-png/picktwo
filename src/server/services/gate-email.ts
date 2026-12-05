@@ -1,7 +1,7 @@
 /**
  * "Ask gate timing × email lock" test (Alex + Shimon, Dec 1 2026; pure rules + why in gate-email-rules.ts).
- * Six equal groups: the "post a question" wall after 2 / 3 / 4 votes × the email box after a guest posts optional /
- * required. Starts by itself at economy `gateEmailTestFrom` (New York time; 0 = off), and only people first seen
+ * Six groups: the "post a question" wall after 2 / 3 / 4 votes × the email box after a guest posts optional /
+ * required, plus (Dec 5) "No question required" (no wall) for `gateEmailNoGatePct` of new people. Starts by itself at economy `gateEmailTestFrom` (New York time; 0 = off), and only people first seen
  * from then on join, so the day before is a clean baseline. Groups are saved in `experiment_assignment`
  * (`gate_email_v1`) per account, else browser; a guest keeps their group when they sign up.
  */
@@ -24,8 +24,8 @@ import {
   nyStart,
   peopleForMean,
   peopleForRate,
-  openGateEmailArms,
-  pickGateEmailArm,
+  assignGateEmailArm,
+  splitWays,
   summarizeGateEmail,
   tradeoff,
   type GateEmailArm,
@@ -58,7 +58,7 @@ async function saved(units: string[]): Promise<{ unit: string; arm: GateEmailArm
 export async function gateEmailArm(v: Viewer, now = new Date()): Promise<GateEmailArm | null> {
   const unit = v.user?.id ?? v.deviceId;
   if (!unit || (v.user && isAdmin(v.user))) return null;
-  const { gateEmailTestFrom, gateEmailRequiredOnly } = await getEconomy();
+  const { gateEmailTestFrom, gateEmailRequiredOnly, gateEmailNoGatePct } = await getEconomy();
   const start = nyStart(gateEmailTestFrom);
   const e2e = process.env.E2E_RELAX_RATE_LIMITS === "true";
   // End-to-end runs can test a marked browser before the start (the start time itself is unit-tested).
@@ -95,7 +95,7 @@ export async function gateEmailArm(v: Viewer, now = new Date()): Promise<GateEma
   }
   if (!canJoin({ firstSeen, start, now })) return null;
 
-  const arm = pickGateEmailArm(unit, openGateEmailArms(gateEmailRequiredOnly === 1));
+  const arm = assignGateEmailArm(unit, { requiredOnly: gateEmailRequiredOnly === 1, noGatePct: gateEmailNoGatePct });
   await db.insert(experimentAssignments).values({ experiment: GATE_EMAIL_EXPERIMENT, unitId: unit, arm }).onConflictDoNothing();
   return (await saved([unit]))?.arm ?? arm;
 }
@@ -223,25 +223,27 @@ export async function gateEmailResults() {
   const needVotes = peopleForMean(all, 0.25);
   const needPosted = peopleForRate(pool("posted"), 0.5);
   const needEmail = peopleForRate(pool("gaveEmail"), 0.5);
+  const ways = splitWays({ requiredOnly: e.gateEmailRequiredOnly === 1, noGatePct: e.gateEmailNoGatePct });
   return {
     ...s,
     vs,
     tradeoff: tradeoff(s.arms, s.baseline),
     from: e.gateEmailTestFrom,
     requiredOnly: e.gateEmailRequiredOnly === 1,
+    noGatePct: e.gateEmailNoGatePct,
     startedAt: start && Date.now() >= start.getTime() ? start.toISOString() : null,
     startsAt: start?.toISOString() ?? null,
     perDay,
     power: {
-      votes: { need: needVotes, days: daysNeeded(needVotes, perDay) },
+      votes: { need: needVotes, days: daysNeeded(needVotes, perDay, ways) },
       posted: {
         need: needPosted,
-        days: daysNeeded(needPosted, perDay),
+        days: daysNeeded(needPosted, perDay, ways),
         rate: pool("posted"),
       },
       email: {
         need: needEmail,
-        days: daysNeeded(needEmail, perDay),
+        days: daysNeeded(needEmail, perDay, ways),
         rate: pool("gaveEmail"),
       },
     },
