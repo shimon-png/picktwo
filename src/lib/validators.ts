@@ -1,16 +1,19 @@
 import { TOPIC_IDS } from "./topics";
 import { REPORT_REASON_IDS } from "@/server/services/safety";
 import { z } from "zod";
+import { LINK_MESSAGE, normalizeLink } from "./links";
 import { AGE_RANGE_IDS, KID_AGE_IDS, KIDS_STATUS_IDS, SEX_IDS, TITLE_MAX } from "./constants";
 
-const optionalUrl = z
-  .string()
-  .trim()
-  .max(2000)
-  .url()
-  .refine((u) => /^https?:\/\//i.test(u), "Must be http(s)")
-  .optional()
-  .or(z.literal("").transform(() => undefined));
+// "amazon.com/…" gets https:// added (normalizeLink); anything that still isn't a web link is refused with a plain line.
+const optionalUrl = z.preprocess(
+  (v) => (typeof v === "string" && v.trim() ? normalizeLink(v) ?? v.trim() : v),
+  z
+    .string()
+    .max(2000)
+    .refine((u) => normalizeLink(u) === u, LINK_MESSAGE)
+    .optional()
+    .or(z.literal("").transform(() => undefined)),
+);
 
 const imageRef = z
   .string()
