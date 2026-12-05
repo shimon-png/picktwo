@@ -1,3 +1,4 @@
+import { friendlyValidation } from "@/lib/error-rules";
 export type ErrorCode =
   | "VOTING_CLOSED"
   | "NOT_FOUND"
@@ -52,8 +53,9 @@ export function errorResponse(e: unknown) {
     return Response.json({ error: { code: e.code, message: e.message } }, { status: e.status });
   }
   if (e && typeof e === "object" && "issues" in e) {
-    const issues = (e as { issues: { message: string }[] }).issues;
-    return Response.json({ error: { code: "VALIDATION", message: issues[0]?.message ?? "Invalid input" } }, { status: 400 });
+    const issues = (e as { issues: { message: string; path?: unknown[] }[] }).issues;
+    // Plain words instead of zod's built-in text (Health keeps the raw message for grouping).
+    return Response.json({ error: { code: "VALIDATION", message: friendlyValidation(issues[0]) } }, { status: 400 });
   }
   console.error(e);
   return Response.json({ error: { code: "INTERNAL", message: "Something went wrong" } }, { status: 500 });

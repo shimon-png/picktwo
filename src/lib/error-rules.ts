@@ -217,3 +217,35 @@ export function isRetryable(method: string, path: string): boolean {
   if (method.toUpperCase() === "GET") return true;
   return method.toUpperCase() === "POST" && /^\/api\/battles\/[^/?]+\/(vote|skip)(\?|$)/.test(path);
 }
+
+/** What people call each field, for plain validation messages. */
+const FIELD_NAMES: Record<string, string> = {
+  title: "Your question",
+  context: "Your story",
+  label: "Each answer",
+  description: "The line under an answer",
+  reason: "Your reason",
+  text: "Your message",
+  handle: "Your username",
+  username: "Your username",
+  name: "Your name",
+  bio: "Your bio",
+};
+
+/**
+ * zod's built-in messages ("String must contain at least 3 character(s)") are developer talk. People see a plain line
+ * naming the field instead (Health, Dec 5 2026: a battle edit with a 2-letter title showed the raw zod text).
+ * Messages we wrote ourselves pass through untouched.
+ */
+export function friendlyValidation(issue: { message?: string; path?: readonly unknown[] } | undefined): string {
+  const raw = issue?.message ?? "";
+  const key = [...(issue?.path ?? [])].reverse().find((p) => typeof p === "string") as string | undefined;
+  const field = (key && FIELD_NAMES[key]) || "That";
+  let m: RegExpMatchArray | null;
+  if ((m = raw.match(/^String must contain at least (\d+) character/))) return `${field} needs at least ${m[1]} character${m[1] === "1" ? "" : "s"}.`;
+  if ((m = raw.match(/^String must contain at most (\d+) character/))) return `${field} can be at most ${m[1]} characters.`;
+  if (raw === "Required") return `${field} is missing.`;
+  if (raw === "Invalid url") return "That doesn't look like a web link. Paste the full address, like amazon.com/…";
+  if (/^(Expected .+, received .+|Invalid (input|enum value|type).*)$/.test(raw) || !raw) return "Something in that didn't look right. Check it and try again.";
+  return raw;
+}

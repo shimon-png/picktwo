@@ -114,3 +114,18 @@ describe("Dec 2 afternoon", () => {
     expect(isNotOurBug("Object Not Found Matching Id:1, MethodName:update, ParamCount:4")).toBe(true);
   });
 });
+
+describe("friendlyValidation", () => {
+  it("turns zod's built-in text into a plain line naming the field", async () => {
+    const { friendlyValidation } = await import("@/lib/error-rules");
+    expect(friendlyValidation({ message: "String must contain at least 3 character(s)", path: ["title"] })).toBe("Your question needs at least 3 characters.");
+    expect(friendlyValidation({ message: "String must contain at most 60 character(s)", path: ["options", 0, "label"] })).toBe("Each answer can be at most 60 characters.");
+    expect(friendlyValidation({ message: "Required", path: ["foo"] })).toBe("That is missing.");
+    expect(friendlyValidation({ message: "Expected string, received number", path: ["code"] })).toBe("Something in that didn't look right. Check it and try again.");
+    expect(friendlyValidation(undefined)).toBe("Something in that didn't look right. Check it and try again.");
+  });
+  it("keeps messages we wrote ourselves", async () => {
+    const { friendlyValidation } = await import("@/lib/error-rules");
+    expect(friendlyValidation({ message: "Give this option a name", path: ["options", 0, "label"] })).toBe("Give this option a name");
+  });
+});
