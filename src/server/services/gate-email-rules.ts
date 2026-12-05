@@ -10,20 +10,40 @@
  * minute join. Tested in tests/unit/gate-email.test.ts.
  */
 import { hashUnit } from "./ranking";
+import { pickArm, type GateArm } from "./gate-test-rules";
 
 export const GATE_EMAIL_EXPERIMENT = "gate_email_v1";
-export const GATE_EMAIL_ARMS = ["g2_opt", "g2_req", "g3_opt", "g3_req", "g4_opt", "g4_req"] as const;
+/**
+ * `no_gate` (Shimon, Dec 5 2026) = "No question required", like Nov 25: no "post a question" wall at all; guests
+ * must sign up after the free votes (`noGateSignupArm`, `noGateSoftPct` 0). It takes economy
+ * `gateEmailNoGatePct` (50%) of new people; the rest split among the wall groups still open.
+ */
+export const GATE_EMAIL_ARMS = ["g2_opt", "g2_req", "g3_opt", "g3_req", "g4_opt", "g4_req", "no_gate"] as const;
 export type GateEmailArm = (typeof GATE_EMAIL_ARMS)[number];
+/** The six "post a question" wall groups (wall after 2/3/4 × email optional/required). */
+export const WALL_ARMS = GATE_EMAIL_ARMS.filter((a) => a !== "no_gate");
+export const isNoGate = (arm: GateEmailArm | null | undefined) => arm === "no_gate";
 /** The status quo group everything is compared against. */
 export const GATE_EMAIL_CONTROL: GateEmailArm = "g2_opt";
 
 export const isGateEmailArm = (s: string | null | undefined): s is GateEmailArm => !!s && (GATE_EMAIL_ARMS as readonly string[]).includes(s);
 
-/** Votes before the "post a question" wall. */
-export const armAfter = (arm: GateEmailArm) => Number(arm.slice(1, 2));
+/**
+ * "No question required" (Shimon, Dec 5): no post wall; the sign-up gate is the wall after `guestVoteLimit` (15) free
+ * votes (A), since A won the sign-up gate test. Economy `noGateSoftPct` > 0 gives that share the closable dialog
+ * instead (B, as on Nov 25, which ran 50/50).
+ * Same stable hash as that test, nothing saved, so the closed sign-up gate test's numbers stay as they were.
+ */
+export function noGateSignupArm(unitId: string, pct: number): GateArm {
+  return pickArm(unitId, pct);
+}
+
+/** Votes before the "post a question" wall; 0 = no wall (no_gate). */
+export const armAfter = (arm: GateEmailArm) => (isNoGate(arm) ? 0 : Number(arm.slice(1, 2)));
 /** Is the email box after posting required (can't be closed)? */
 export const armEmailRequired = (arm: GateEmailArm) => arm.endsWith("_req");
-export const armLabel = (arm: GateEmailArm) => `Wall after ${armAfter(arm)} · email ${armEmailRequired(arm) ? "required" : "optional"}`;
+export const armLabel = (arm: GateEmailArm) =>
+  isNoGate(arm) ? "No question required" : `Wall after ${armAfter(arm)} · email ${armEmailRequired(arm) ? "required" : "optional"}`;
 
 /**
  * Groups still open to new people. Shimon, Dec 4 2026: the "email optional" groups stopped taking new people
@@ -31,11 +51,28 @@ export const armLabel = (arm: GateEmailArm) => `Wall after ${armAfter(arm)} · e
  * already in an optional group keep it.
  */
 export function openGateEmailArms(requiredOnly: boolean): readonly GateEmailArm[] {
-  return requiredOnly ? GATE_EMAIL_ARMS.filter(armEmailRequired) : GATE_EMAIL_ARMS;
+  return requiredOnly ? WALL_ARMS.filter(armEmailRequired) : WALL_ARMS;
 }
 
-/** Stable, equal split among `arms` (default: all six). */
-export function pickGateEmailArm(unitId: string, arms: readonly GateEmailArm[] = GATE_EMAIL_ARMS): GateEmailArm {
+/**
+ * A newcomer's group: `noGatePct`% go to "No question required" (own hash, so the wall groups stay an even split),
+ * the rest split equally among the open wall groups.
+ */
+export function assignGateEmailArm(unitId: string, a: { requiredOnly: boolean; noGatePct: number }): GateEmailArm {
+  if (a.noGatePct >= 100 || (a.noGatePct > 0 && hashUnit(`nogate:${unitId}`) < a.noGatePct / 100)) return "no_gate";
+  return pickGateEmailArm(unitId, openGateEmailArms(a.requiredOnly));
+}
+
+/** "Ways" the newcomers are split for the smallest open group: e.g. 50% no-gate + 3 wall groups → each wall group gets 1/6. */
+export function splitWays(a: { requiredOnly: boolean; noGatePct: number }): number {
+  const wall = openGateEmailArms(a.requiredOnly).length;
+  const rest = Math.max(0, Math.min(100, a.noGatePct)) / 100;
+  if (rest >= 1) return 1;
+  return rest > 0 ? Math.max(wall / (1 - rest), 1 / rest) : wall;
+}
+
+/** Stable, equal split among `arms` (default: the six wall groups). */
+export function pickGateEmailArm(unitId: string, arms: readonly GateEmailArm[] = WALL_ARMS): GateEmailArm {
   // FNV alone splits similar ids unevenly six ways, so its result is mixed once more (murmur3's finaliser).
   let h = Math.floor(hashUnit(`gate6:${unitId}`) * 0x100000000) >>> 0;
   h = Math.imul(h ^ (h >>> 16), 0x85ebca6b) >>> 0;
@@ -47,7 +84,7 @@ export function pickGateEmailArm(unitId: string, arms: readonly GateEmailArm[] =
 
 /** End-to-end runs pin a group with a marker in the browser id ("…gate6_g3_req…"); anything else stays out. */
 export function e2eArm(unitId: string): GateEmailArm | null {
-  const m = /gate6_(g[234]_(?:opt|req))/.exec(unitId);
+  const m = /gate6_(g[234]_(?:opt|req)|no_gate)/.exec(unitId);
   return m && isGateEmailArm(m[1]) ? m[1] : null;
 }
 
@@ -193,8 +230,11 @@ export function peopleForRate(p: number, rel: number): number | null {
   return Math.ceil((Z * Z * 2 * pbar * (1 - pbar)) / (p2 - p) ** 2);
 }
 
-/** Days to reach `need` people per group when `perDay` new people arrive in total and are split `groups` ways. */
-export function daysNeeded(need: number | null, perDay: number, groups = GATE_EMAIL_ARMS.length): number | null {
+/**
+ * Days to reach `need` people per group when `perDay` new people arrive in total and are split `groups` ways
+ * (can be fractional: the smallest group's share is 1 / groups).
+ */
+export function daysNeeded(need: number | null, perDay: number, groups = WALL_ARMS.length): number | null {
   if (need == null || perDay <= 0) return null;
   return Math.ceil((need * groups) / perDay);
 }

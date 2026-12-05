@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
   GATE_EMAIL_ARMS,
+  WALL_ARMS,
   armAfter,
+  armLabel,
+  assignGateEmailArm,
+  noGateSignupArm,
+  splitWays,
   armEmailRequired,
   canJoin,
   daysNeeded,
@@ -16,6 +21,7 @@ import {
   summarizeGateEmail,
   tradeoff,
 } from "@/server/services/gate-email-rules";
+import { postGateDecision } from "@/server/services/post-gate-rules";
 import { ECONOMY_DEFAULTS } from "@/lib/constants";
 
 describe("gate timing × email lock: start time", () => {
@@ -52,9 +58,40 @@ describe("who joins", () => {
 });
 
 describe("groups", () => {
-  it("six groups: wall after 2/3/4 × email optional/required", () => {
-    expect(GATE_EMAIL_ARMS.map(armAfter)).toEqual([2, 2, 3, 3, 4, 4]);
-    expect(GATE_EMAIL_ARMS.map(armEmailRequired)).toEqual([false, true, false, true, false, true]);
+  it("six wall groups (after 2/3/4 × email optional/required) plus no question required", () => {
+    expect(GATE_EMAIL_ARMS.map(armAfter)).toEqual([2, 2, 3, 3, 4, 4, 0]);
+    expect(GATE_EMAIL_ARMS.map(armEmailRequired)).toEqual([false, true, false, true, false, true, false]);
+    expect(WALL_ARMS).toHaveLength(6);
+    expect(armLabel("no_gate")).toBe("No question required");
+  });
+  it("no question required: never shows the post wall and never locks for an email", () => {
+    for (let used = 0; used < 50; used++) expect(postGateDecision({ arm: "post", used, after: armAfter("no_gate"), posted: false, exempt: false })).toEqual({ allow: true, prompt: false });
+    expect(emailLockDecision({ arm: "no_gate", signedIn: false, posted: true, exempt: false }).allow).toBe(true);
+  });
+  it("no question required: everyone must sign up by default; noGateSoftPct can give a share the closable dialog", () => {
+    expect(ECONOMY_DEFAULTS.noGateSoftPct).toBe(0);
+    expect(noGateSignupArm("abc", ECONOMY_DEFAULTS.noGateSoftPct)).toBe("control");
+    const n = { control: 0, soft: 0 };
+    for (let i = 0; i < 10000; i++) n[noGateSignupArm(`dev_${i}`, 50)]++;
+    expect(n.soft).toBeGreaterThan(4700);
+    expect(n.control).toBeGreaterThan(4700);
+    expect(noGateSignupArm("abc", 50)).toBe(noGateSignupArm("abc", 50));
+    expect(noGateSignupArm("abc", 0)).toBe("control");
+  });
+  it("half of new people get no question required, the rest split evenly among the open wall groups", () => {
+    const n: Record<string, number> = {};
+    for (let i = 0; i < 12000; i++) {
+      const a = assignGateEmailArm(`dev_${i}`, { requiredOnly: true, noGatePct: 50 });
+      n[a] = (n[a] ?? 0) + 1;
+    }
+    expect(Object.keys(n).sort()).toEqual(["g2_req", "g3_req", "g4_req", "no_gate"]);
+    expect(n.no_gate).toBeGreaterThan(5700);
+    expect(n.no_gate).toBeLessThan(6300);
+    for (const a of ["g2_req", "g3_req", "g4_req"]) expect(n[a]).toBeGreaterThan(1800);
+    expect(assignGateEmailArm("abc", { requiredOnly: true, noGatePct: 50 })).toBe(assignGateEmailArm("abc", { requiredOnly: true, noGatePct: 50 }));
+    expect(assignGateEmailArm("abc", { requiredOnly: true, noGatePct: 0 })).not.toBe("no_gate");
+    expect(assignGateEmailArm("abc", { requiredOnly: true, noGatePct: 100 })).toBe("no_gate");
+    expect(ECONOMY_DEFAULTS.gateEmailNoGatePct).toBe(50);
   });
   it("splits roughly equally and stays put", () => {
     const n: Record<string, number> = {};
@@ -62,13 +99,14 @@ describe("groups", () => {
       const a = pickGateEmailArm(`dev_${i}`);
       n[a] = (n[a] ?? 0) + 1;
     }
-    for (const a of GATE_EMAIL_ARMS) expect(n[a]).toBeGreaterThan(1700);
+    for (const a of WALL_ARMS) expect(n[a]).toBeGreaterThan(1700);
+    expect(n.no_gate).toBeUndefined();
     expect(pickGateEmailArm("abc")).toBe(pickGateEmailArm("abc"));
   });
   it("required-only: new people split three ways among the email-required groups", () => {
     const open = openGateEmailArms(true);
     expect(open).toEqual(["g2_req", "g3_req", "g4_req"]);
-    expect(openGateEmailArms(false)).toEqual(GATE_EMAIL_ARMS);
+    expect(openGateEmailArms(false)).toEqual(WALL_ARMS);
     const n: Record<string, number> = {};
     for (let i = 0; i < 12000; i++) {
       const a = pickGateEmailArm(`dev_${i}`, open);
@@ -80,6 +118,7 @@ describe("groups", () => {
   it("e2e marker pins a group", () => {
     expect(e2eArm("e2e_gate6_g3_req_1")).toBe("g3_req");
     expect(e2eArm("e2e_postgate_1")).toBeNull();
+    expect(e2eArm("e2e_gate6_no_gate_1")).toBe("no_gate");
   });
 });
 
@@ -115,6 +154,10 @@ describe("readout", () => {
     expect(peopleForMean([1], 0.25)).toBeNull();
     expect(daysNeeded(700, 300)).toBe(14);
     expect(daysNeeded(null, 300)).toBeNull();
+    // 50% no question required + three wall groups: each wall group gets 1/6 of newcomers
+    expect(splitWays({ requiredOnly: true, noGatePct: 50 })).toBe(6);
+    expect(splitWays({ requiredOnly: true, noGatePct: 0 })).toBe(3);
+    expect(splitWays({ requiredOnly: false, noGatePct: 0 })).toBe(6);
   });
 });
 

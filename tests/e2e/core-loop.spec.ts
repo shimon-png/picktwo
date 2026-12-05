@@ -991,6 +991,31 @@ test("gate timing × email lock: wall after 4, email optional (Keep voting stays
   await ctx.close();
 });
 
+test("gate timing × email lock: no question required never shows the wall", async ({ browser, baseURL }) => {
+  // In the wall group otherwise ("postgate"), but the "No question required" test group overrides it.
+  const ctx = await guestIn(browser, baseURL, "control", { postgate: true, gate6: "no_gate" });
+  const p = await ctx.newPage();
+  await p.goto("/vote");
+  const { out } = await gate6Votes(p, 6);
+  expect(out.map((o) => o.status)).toEqual([200, 200, 200, 200, 200, 200]);
+  expect(out.some((o) => !!o.body.postGate)).toBe(false);
+  await p.goto("/vote");
+  await p.waitForTimeout(1500);
+  await expect(p.getByTestId("post-gate")).toHaveCount(0);
+  await ctx.close();
+});
+
+test("no question required: must sign up after the free votes, like everyone", async ({ browser, baseURL }) => {
+  const ctx = await guestIn(browser, baseURL, "control", { postgate: true, gate6: "no_gate" });
+  const p = await ctx.newPage();
+  await p.goto("/vote");
+  const limit = ECONOMY_DEFAULTS.guestVoteLimit;
+  const { out } = await gate6Votes(p, limit + 1);
+  expect(out.slice(0, limit).every((o) => o.status === 200)).toBe(true);
+  expect(out[limit].body.error?.code).toBe("SIGNUP_REQUIRED");
+  await ctx.close();
+});
+
 test("post a question to keep voting: the other half votes as usual", async ({ browser, baseURL }) => {
   const ctx = await guestIn(browser, baseURL, "control");
   const p = await ctx.newPage();

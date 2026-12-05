@@ -31,7 +31,7 @@ export default async function VotePage({ searchParams }: { searchParams: Promise
     getDeck(viewer, { limit: 20, topic }),
     getEconomy(),
     guestVotesLeft(viewer),
-    softGateFor(viewer),
+    softGateFor(viewer, { join: true }),
     profileProgressFor(viewer),
     pickbotPromoFor(viewer.user),
     askingFor(viewer).catch(() => null),
