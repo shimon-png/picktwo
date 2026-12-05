@@ -18,9 +18,9 @@ export async function VotesPerHour({ view }: { view: BrainView }) {
       <div>
         <h2 className="font-sans font-medium">Votes per hour since posting (real people&apos;s battles)</h2>
         <p className="text-xs text-zinc-500">
-          Each line is the battles real people posted on one day (newest strongest): the average votes a battle got in each hour after it went up. Seed
+          Each line is the battles real people posted on one day (each day its own colour; smoothed, tap Smooth for the raw hourly line): the average votes a battle got in each hour after it went up. Seed
           battles, seed votes and flagged votes are left out; a battle counts toward an hour only once that hour is over. The number on each day is how many
-          battles it has.
+          battles it has; days with only 1–2 battles are thinner because they are noisy.
         </p>
       </div>
       <VotesPerHourChart lines={lines} maxHours={maxHours} />
