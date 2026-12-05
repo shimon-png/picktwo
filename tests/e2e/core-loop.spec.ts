@@ -1005,19 +1005,7 @@ test("gate timing × email lock: no question required never shows the wall", asy
   await ctx.close();
 });
 
-test("no question required recreates Nov 25: the closable half keeps voting past the free votes", async ({ browser, baseURL }) => {
-  const ctx = await guestIn(browser, baseURL, "soft", { postgate: true, gate6: "no_gate" });
-  const p = await ctx.newPage();
-  await p.goto("/vote");
-  const limit = ECONOMY_DEFAULTS.guestVoteLimit;
-  const { out } = await gate6Votes(p, limit + 1);
-  expect(out.every((o) => o.status === 200)).toBe(true);
-  // The closable sign-up dialog comes on the last free vote, as in the Nov 24 sign-up gate test's group B.
-  expect((out[limit - 1].body as { gatePrompt?: boolean }).gatePrompt).toBe(true);
-  await ctx.close();
-});
-
-test("no question required recreates Nov 25: the wall half must sign up after the free votes", async ({ browser, baseURL }) => {
+test("no question required: must sign up after the free votes, like everyone", async ({ browser, baseURL }) => {
   const ctx = await guestIn(browser, baseURL, "control", { postgate: true, gate6: "no_gate" });
   const p = await ctx.newPage();
   await p.goto("/vote");

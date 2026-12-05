@@ -14,8 +14,8 @@ import { pickArm, type GateArm } from "./gate-test-rules";
 
 export const GATE_EMAIL_EXPERIMENT = "gate_email_v1";
 /**
- * `no_gate` (Shimon, Dec 5 2026) = "No question required", a recreation of Nov 25: no "post a question" wall at all,
- * and the sign-up gate split 50/50 wall / closable as on that day (`noGateSignupArm`). It takes economy
+ * `no_gate` (Shimon, Dec 5 2026) = "No question required", like Nov 25: no "post a question" wall at all; guests
+ * must sign up after the free votes (`noGateSignupArm`, `noGateSoftPct` 0). It takes economy
  * `gateEmailNoGatePct` (50%) of new people; the rest split among the wall groups still open.
  */
 export const GATE_EMAIL_ARMS = ["g2_opt", "g2_req", "g3_opt", "g3_req", "g4_opt", "g4_req", "no_gate"] as const;
@@ -29,9 +29,9 @@ export const GATE_EMAIL_CONTROL: GateEmailArm = "g2_opt";
 export const isGateEmailArm = (s: string | null | undefined): s is GateEmailArm => !!s && (GATE_EMAIL_ARMS as readonly string[]).includes(s);
 
 /**
- * "No question required" recreates Nov 25 2026 (Shimon, Dec 5): no post wall, and the sign-up gate as it was that day,
- * the Nov 24 sign-up gate test at 50/50: half the sign-up wall after `guestVoteLimit` (15) free votes (A), half a
- * closable dialog at 15 and every `softGateEvery` (5) after (B, keeps voting). `pct` = economy `noGateSoftPct`.
+ * "No question required" (Shimon, Dec 5): no post wall; the sign-up gate is the wall after `guestVoteLimit` (15) free
+ * votes (A), since A won the sign-up gate test. Economy `noGateSoftPct` > 0 gives that share the closable dialog
+ * instead (B, as on Nov 25, which ran 50/50).
  * Same stable hash as that test, nothing saved, so the closed sign-up gate test's numbers stay as they were.
  */
 export function noGateSignupArm(unitId: string, pct: number): GateArm {

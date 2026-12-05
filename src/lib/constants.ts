@@ -263,11 +263,11 @@ export const ECONOMY_DEFAULTS = {
    */
   gateEmailNoGatePct: 50,
   /**
-   * Inside "No question required" (a recreation of Nov 25): % of signed-out people who get the closable sign-up
-   * dialog (B, keep voting) instead of the sign-up wall after `guestVoteLimit` votes, as the sign-up gate test ran
-   * that day (50).
+   * Inside "No question required": % of signed-out people who get the closable sign-up dialog (B, keep voting)
+   * instead of the sign-up wall after `guestVoteLimit` votes. Nov 25 ran 50/50; 0 since Dec 5 2026 (Shimon: the wall
+   * won the sign-up gate test, so everyone in the group must sign up after the free votes).
    */
-  noGateSoftPct: 50,
+  noGateSoftPct: 0,
   /** Group B: the closable sign-up dialog shows again every this many votes after the free ones. */
   softGateEvery: 5,
   /** Close the loop (docs/rules/close-the-loop-and-experts.md): longest a battle can run, in hours (5 days). */
