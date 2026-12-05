@@ -78,7 +78,7 @@ async function castVoteOnce(slug: string, viewer: VoteViewer, input: VoteInput) 
   const postGate = await postGateCheck(viewer, input.source);
   const user = viewer.user;
   // Sign-up gate A/B test: group A hits the wall after the free votes, group B gets a closable dialog.
-  const arm: GateArm | null = user ? null : await gateArm(viewer.deviceId);
+  const arm: GateArm | null = user ? null : await gateArm(viewer.deviceId, { join: true });
   let gatePrompt = false;
   const reasonEarns = isValidReason(input.reason, economy.reasonMinChars);
 

@@ -10,11 +10,12 @@
  * minute join. Tested in tests/unit/gate-email.test.ts.
  */
 import { hashUnit } from "./ranking";
+import { pickArm, type GateArm } from "./gate-test-rules";
 
 export const GATE_EMAIL_EXPERIMENT = "gate_email_v1";
 /**
- * `no_gate` (Shimon, Dec 5 2026) = "No question required": no "post a question" wall at all, unlimited votes like
- * Nov 24–25 (the sign-up wall at `guestVoteLimit` still applies, as it does for everyone). It takes economy
+ * `no_gate` (Shimon, Dec 5 2026) = "No question required", a recreation of Nov 25: no "post a question" wall at all,
+ * and the sign-up gate split 50/50 wall / closable as on that day (`noGateSignupArm`). It takes economy
  * `gateEmailNoGatePct` (50%) of new people; the rest split among the wall groups still open.
  */
 export const GATE_EMAIL_ARMS = ["g2_opt", "g2_req", "g3_opt", "g3_req", "g4_opt", "g4_req", "no_gate"] as const;
@@ -26,6 +27,16 @@ export const isNoGate = (arm: GateEmailArm | null | undefined) => arm === "no_ga
 export const GATE_EMAIL_CONTROL: GateEmailArm = "g2_opt";
 
 export const isGateEmailArm = (s: string | null | undefined): s is GateEmailArm => !!s && (GATE_EMAIL_ARMS as readonly string[]).includes(s);
+
+/**
+ * "No question required" recreates Nov 25 2026 (Shimon, Dec 5): no post wall, and the sign-up gate as it was that day,
+ * the Nov 24 sign-up gate test at 50/50: half the sign-up wall after `guestVoteLimit` (15) free votes (A), half a
+ * closable dialog at 15 and every `softGateEvery` (5) after (B, keeps voting). `pct` = economy `noGateSoftPct`.
+ * Same stable hash as that test, nothing saved, so the closed sign-up gate test's numbers stay as they were.
+ */
+export function noGateSignupArm(unitId: string, pct: number): GateArm {
+  return pickArm(unitId, pct);
+}
 
 /** Votes before the "post a question" wall; 0 = no wall (no_gate). */
 export const armAfter = (arm: GateEmailArm) => (isNoGate(arm) ? 0 : Number(arm.slice(1, 2)));

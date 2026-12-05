@@ -259,9 +259,15 @@ export const ECONOMY_DEFAULTS = {
   gateEmailRequiredOnly: 1,
   /**
    * Share of new people (0–100) in the "No question required" group (Shimon, Dec 5 2026): no post-a-question wall,
-   * unlimited votes like Nov 24–25. The rest go to the open wall groups (after 2/3/4). 0 = no new people in it.
+   * and the sign-up gate as on Nov 25 (`noGateSoftPct`). The rest go to the open wall groups (after 2/3/4). 0 = no new people in it.
    */
   gateEmailNoGatePct: 50,
+  /**
+   * Inside "No question required" (a recreation of Nov 25): % of signed-out people who get the closable sign-up
+   * dialog (B, keep voting) instead of the sign-up wall after `guestVoteLimit` votes, as the sign-up gate test ran
+   * that day (50).
+   */
+  noGateSoftPct: 50,
   /** Group B: the closable sign-up dialog shows again every this many votes after the free ones. */
   softGateEvery: 5,
   /** Close the loop (docs/rules/close-the-loop-and-experts.md): longest a battle can run, in hours (5 days). */

@@ -100,6 +100,14 @@ export async function gateEmailArm(v: Viewer, now = new Date()): Promise<GateEma
   return (await saved([unit]))?.arm ?? arm;
 }
 
+/**
+ * A signed-out browser's group, read only (never joins): for pages like the homepage, where being seen must not put
+ * someone in the test (it counts people who reached voting).
+ */
+export async function gateEmailArmSaved(deviceId: string): Promise<GateEmailArm | null> {
+  return (await saved([deviceId]))?.arm ?? null;
+}
+
 /** The arm, never throwing (the test must never break voting or pages). */
 export async function gateEmailArmSafe(v: Viewer): Promise<GateEmailArm | null> {
   try {

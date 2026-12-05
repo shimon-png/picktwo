@@ -10,16 +10,26 @@ import { db } from "../db";
 import { devices, experimentAssignments } from "../db/schema";
 import { getEconomy } from "./config";
 import { adminIds } from "./brain";
+import { gateEmailArmSafe, gateEmailArmSaved } from "./gate-email";
+import { isNoGate, noGateSignupArm } from "./gate-email-rules";
 import { GATE_EXPERIMENT, pickArm, summarizeGateTest, type GateArm, type GateVisitor } from "./gate-test-rules";
 
-/** This browser's group. Signed-in viewers, browsers already linked to an account and the test being off → A. */
-export async function gateArm(deviceId: string | null | undefined): Promise<GateArm> {
+/**
+ * This browser's group. Signed-in viewers, browsers already linked to an account and the test being off → A.
+ * Since Dec 5 2026, a browser in the gate × email test's "No question required" group gets the Nov 25 setup instead
+ * (`noGateSignupArm`: 50/50 wall / closable). `join` = this is a voting surface, so the browser may join that test
+ * (the homepage only reads).
+ */
+export async function gateArm(deviceId: string | null | undefined, opts: { join?: boolean } = {}): Promise<GateArm> {
   if (!deviceId) return "control";
   const where = and(eq(experimentAssignments.experiment, GATE_EXPERIMENT), eq(experimentAssignments.unitId, deviceId));
   const [saved] = await db.select({ arm: experimentAssignments.arm }).from(experimentAssignments).where(where);
   if (saved) return saved.arm as GateArm;
-  const { gateTestPct } = await getEconomy();
-  if (gateTestPct <= 0) return "control";
+  const { gateTestPct, noGateSoftPct } = await getEconomy();
+  if (gateTestPct <= 0) {
+    const test = await (opts.join ? gateEmailArmSafe({ user: null, deviceId }) : gateEmailArmSaved(deviceId).catch(() => null));
+    return isNoGate(test) ? noGateSignupArm(deviceId, noGateSoftPct) : "control";
+  }
   // A browser that already belongs to an account isn't a new visitor: leave it out of the test.
   const [d] = await db.select({ userId: devices.userId }).from(devices).where(eq(devices.id, deviceId));
   if (d?.userId) return "control";
@@ -30,9 +40,9 @@ export async function gateArm(deviceId: string | null | undefined): Promise<Gate
 }
 
 /** True when this signed-out viewer gets the closable dialog (group B). */
-export async function softGateFor(viewer: { user: unknown; deviceId: string | null }): Promise<boolean> {
+export async function softGateFor(viewer: { user: unknown; deviceId: string | null }, opts: { join?: boolean } = {}): Promise<boolean> {
   if (viewer.user) return false;
-  return (await gateArm(viewer.deviceId)) === "soft";
+  return (await gateArm(viewer.deviceId, opts)) === "soft";
 }
 
 /**

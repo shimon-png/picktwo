@@ -5,6 +5,7 @@ import {
   armAfter,
   armLabel,
   assignGateEmailArm,
+  noGateSignupArm,
   splitWays,
   armEmailRequired,
   canJoin,
@@ -66,6 +67,15 @@ describe("groups", () => {
   it("no question required: never shows the post wall and never locks for an email", () => {
     for (let used = 0; used < 50; used++) expect(postGateDecision({ arm: "post", used, after: armAfter("no_gate"), posted: false, exempt: false })).toEqual({ allow: true, prompt: false });
     expect(emailLockDecision({ arm: "no_gate", signedIn: false, posted: true, exempt: false }).allow).toBe(true);
+  });
+  it("no question required recreates Nov 25's sign-up gate: half wall, half closable, stable", () => {
+    const n = { control: 0, soft: 0 };
+    for (let i = 0; i < 10000; i++) n[noGateSignupArm(`dev_${i}`, 50)]++;
+    expect(n.soft).toBeGreaterThan(4700);
+    expect(n.control).toBeGreaterThan(4700);
+    expect(noGateSignupArm("abc", 50)).toBe(noGateSignupArm("abc", 50));
+    expect(noGateSignupArm("abc", 0)).toBe("control");
+    expect(ECONOMY_DEFAULTS.noGateSoftPct).toBe(50);
   });
   it("half of new people get no question required, the rest split evenly among the open wall groups", () => {
     const n: Record<string, number> = {};
