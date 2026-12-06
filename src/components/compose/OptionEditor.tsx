@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import { Camera, Link2, Loader2, Type, X } from "lucide-react";
 import { api, toast, uploadImage } from "@/lib/client";
 import { cn, formatPrice } from "@/lib/utils";
+import { LINK_MESSAGE, normalizeLink } from "@/lib/links";
 
 export type OptionDraft = {
   label: string;
@@ -42,12 +43,23 @@ export function OptionEditor({ side, value, onChange }: { side: "A" | "B"; value
     }
   }
 
+  const badLink = useRef<string | null>(null);
   async function fetchLink() {
     if (!link.trim() || link.trim() === value.url) return;
+    // Bare addresses ("amazon.com/…") get https:// added; anything else isn't a link, so say so plainly and keep nothing broken.
+    const full = normalizeLink(link);
+    if (!full) {
+      // Enter then blur would say it twice.
+      if (badLink.current !== link) toast(LINK_MESSAGE);
+      badLink.current = link;
+      return;
+    }
+    if (full === value.url) return;
+    setLink(full);
     setBusy(true);
     try {
       const r = await api<{ url: string; title: string; image: string | null; priceCents: number | null; currency: string | null }>("/api/unfurl", {
-        body: { url: link.trim() },
+        body: { url: full },
       });
       onChange({
         ...value,
@@ -60,7 +72,7 @@ export function OptionEditor({ side, value, onChange }: { side: "A" | "B"; value
       });
     } catch (e) {
       toast((e as Error).message, "error");
-      onChange({ ...value, url: link.trim() });
+      onChange({ ...value, url: full });
     } finally {
       setBusy(false);
     }

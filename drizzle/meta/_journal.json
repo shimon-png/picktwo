@@ -421,6 +421,27 @@
       "when": 1796400000000,
       "tag": "0059_signup_gate_rollout",
       "breakpoints": true
+    },
+    {
+      "idx": 60,
+      "version": "7",
+      "when": 1796400060000,
+      "tag": "0060_mark_fixed_dec5",
+      "breakpoints": true
+    },
+    {
+      "idx": 61,
+      "version": "7",
+      "when": 1796400120000,
+      "tag": "0061_mark_fixed_dec5b",
+      "breakpoints": true
+    },
+    {
+      "idx": 62,
+      "version": "7",
+      "when": 1796400180000,
+      "tag": "0062_mark_fixed_dec6",
+      "breakpoints": true
     }
   ]
 }

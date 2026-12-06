@@ -565,7 +565,10 @@ function ReasonList({ reasons, signedIn, isOwner, onChange }: { reasons: ReasonV
 function EditForm({ v, onDone }: { v: V; onDone: () => void }) {
   const [title, setTitle] = useState(v.title);
   const [context, setContext] = useState(v.context ?? "");
+  // Same minimum as posting: say so here instead of letting the server refuse it (Health, Dec 5 2026).
+  const tooShort = title.trim().length < 3;
   async function save() {
+    if (tooShort) return;
     try {
       await api(`/api/battles/${v.slug}`, { method: "PATCH", body: { action: "edit", title, context } });
       onDone();
@@ -576,9 +579,10 @@ function EditForm({ v, onDone }: { v: V; onDone: () => void }) {
   return (
     <div className="space-y-2">
       <input className="input" value={title} maxLength={TITLE_MAX} onChange={(e) => setTitle(e.target.value)} aria-label="Title" />
+      {tooShort && <p className="text-[13px] text-b">Your question needs at least 3 characters.</p>}
       <textarea className="input" rows={2} value={context} maxLength={280} onChange={(e) => setContext(e.target.value)} aria-label="Context" />
       <div className="flex gap-2">
-        <button className="btn-primary !py-1.5" onClick={save}>
+        <button className="btn-primary !py-1.5" onClick={save} disabled={tooShort}>
           Save
         </button>
         <button className="btn-ghost !py-1.5" onClick={onDone}>
