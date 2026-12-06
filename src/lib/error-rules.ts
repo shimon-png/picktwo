@@ -205,6 +205,15 @@ export function ruleExplanation(issue: { title: string; stack?: string | null },
   return null;
 }
 
+/**
+ * The page's own data stream from our server was cut off midway (Dec 6 2026: "Connection closed." on the home page,
+ * Windows/Chrome). React throws this when the RSC stream ends early: flaky Wi-Fi, laptop lid, leaving mid-load.
+ * Not a code bug; the error page reloads once and it's recorded as a network blip (spike-only alerts).
+ */
+export function isDroppedStream(message: string | null | undefined): boolean {
+  return /^(Connection closed\.?|Failed to fetch RSC payload\b.*)$/i.test((message ?? "").trim());
+}
+
 /** What people see when a request never reached us (instead of Safari's "Load failed" / Chrome's "Failed to fetch"). */
 export const NETWORK_MESSAGE = "Connection lost. Check your signal and tap again.";
 

@@ -129,3 +129,14 @@ describe("friendlyValidation", () => {
     expect(friendlyValidation({ message: "Give this option a name", path: ["options", 0, "label"] })).toBe("Give this option a name");
   });
 });
+
+describe("dropped page stream (Dec 6 2026)", () => {
+  it("spots React's cut-off stream, nothing else", async () => {
+    const { isDroppedStream } = await import("@/lib/error-rules");
+    expect(isDroppedStream("Connection closed.")).toBe(true);
+    expect(isDroppedStream("Connection closed")).toBe(true);
+    expect(isDroppedStream("Failed to fetch RSC payload for https://crowdpick.ai/vote")).toBe(true);
+    expect(isDroppedStream("Cannot read properties of null (reading 'parentNode')")).toBe(false);
+    expect(isDroppedStream(undefined)).toBe(false);
+  });
+});
