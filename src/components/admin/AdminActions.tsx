@@ -2,8 +2,9 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { api, toast } from "@/lib/client";
+import { actionsFor } from "@/lib/report-view";
 
-export function ReportActions({ id }: { id: string }) {
+export function ReportActions({ id, targetType }: { id: string; targetType: "BATTLE" | "REASON" | "USER" }) {
   const router = useRouter();
   async function act(action: string) {
     try {
@@ -15,14 +16,8 @@ export function ReportActions({ id }: { id: string }) {
   }
   return (
     <div className="flex flex-wrap gap-1.5">
-      {[
-        ["approve", "Approve (show)"],
-        ["hide", "Keep hidden"],
-        ["delete", "Delete"],
-        ["ban", "Ban author"],
-        ["dismiss", "Dismiss"],
-      ].map(([a, label]) => (
-        <button key={a} className={`chip !py-1 text-xs ${a === "ban" || a === "delete" ? "text-red-600" : ""}`} onClick={() => act(a)}>
+      {actionsFor(targetType).map(({ action, label }) => (
+        <button key={action} className={`chip !py-1 text-xs ${action === "ban" || action === "delete" ? "text-red-600" : ""}`} onClick={() => act(action)}>
           {label}
         </button>
       ))}
