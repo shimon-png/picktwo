@@ -13,6 +13,11 @@ if (typeof window !== "undefined") {
     if (document.visibilityState === "hidden") hiddenAt = Date.now();
   });
 }
+/** Requests nobody waits on (admin tools, Pickbot AI, prefetched questions, paused notices): never "slow". */
+const BACKGROUND = /^\/api\/(admin|pickbot|asking|me\/paused-notices)\b/;
+/** Background reads the screen never shows a result or error for: a dropped one is simply asked again on the next
+ * visit, so it isn't recorded on Health (Dec 8 2026: GET /api/me/paused-notices on /you, Safari). */
+const SILENT_READS = /^\/api\/(asking|me\/paused-notices)\b/;
 const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export class ApiError extends Error {
@@ -46,7 +51,8 @@ export async function api<T = unknown>(path: string, opts: { method?: string; bo
     const away = leaving || (typeof document !== "undefined" && document.visibilityState === "hidden");
     const aborted = e instanceof DOMException && e.name === "AbortError";
     if (aborted) throw e;
-    if ((typeof navigator === "undefined" || navigator.onLine !== false) && !away) reportError("fetch", `Network error: ${method} ${apiRoute(path)}`, { code: "NETWORK" });
+    const quiet = method === "GET" && SILENT_READS.test(path);
+    if ((typeof navigator === "undefined" || navigator.onLine !== false) && !away && !quiet) reportError("fetch", `Network error: ${method} ${apiRoute(path)}`, { code: "NETWORK" });
     // A friendly line instead of the browser's raw "Load failed" / "Failed to fetch".
     throw new ApiError("NETWORK", NETWORK_MESSAGE, 0);
   }
@@ -54,7 +60,7 @@ export async function api<T = unknown>(path: string, opts: { method?: string; bo
   // Slow = someone waited. Admin tools, Pickbot (AI) and the prefetched "people like you" questions run in the background.
   // Background checks (paused notices) aren't waited on either (Dec 2 2026).
   const paused = leaving || hiddenAt >= started || (typeof document !== "undefined" && document.visibilityState === "hidden");
-  if (ms > 8000 && !paused && !/^\/api\/(admin|pickbot|asking|me\/paused-notices)\b/.test(path)) reportError("fetch", `Slow request (over 8s): ${method} ${apiRoute(path)}`, { code: "SLOW", meta: { ms } });
+  if (ms > 8000 && !paused && !BACKGROUND.test(path)) reportError("fetch", `Slow request (over 8s): ${method} ${apiRoute(path)}`, { code: "SLOW", meta: { ms } });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new ApiError(data?.error?.code ?? "ERROR", data?.error?.message ?? "Something went wrong", res.status);
   return data as T;
